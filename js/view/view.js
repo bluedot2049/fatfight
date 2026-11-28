@@ -12,7 +12,7 @@ import { SeaStage } from './sea.js';
 import { TunnelStage } from './tunnel.js';
 import { ForestStage } from './forest.js';
 import { MoonStage } from './moon.js';
-import { kit, repaint, merge } from './kit.js';
+import { kit, repaint, merge, owned, release, flushReleased } from './kit.js';
 import { CHARS } from '../sim/chars/index.js';
 import { movesOf } from '../sim/card.js';
 import { hitBoxes, paceLen } from '../sim/moves.js';
@@ -150,7 +150,7 @@ export class View {
     if (this.fighters.length > S.p.length) {
       for (const f of this.fighters) this.drop(f);
       this.fighters = [];
-      for (const m of this.projs.values()) this.scene.remove(m);
+      for (const m of this.projs.values()) { this.scene.remove(m); release(m); }
       this.projs.clear();
       this.seen.clear();
       this.items.clear();
@@ -165,17 +165,22 @@ export class View {
       this.fighters[i] = this.make(p, key, m, alt);
     });
   }
-  drop(f) { this.scene.remove(f.model.root, f.shadow, f.beam, ...f.stars); if (f.ghost) this.scene.remove(f.ghost.m.root, f.ghost.d.root); if (f.mark) this.scene.remove(f.mark.arc, ...(f.mark.lab ? [f.mark.lab] : [])); if (f.lane) this.scene.remove(f.lane.m); }
+  // 下場：從場景拿掉，每隻自己的材質、影子、光柱、標記一起收（kit.js release）。
+  // 修羅護法身的殘影不收：那支著色器只有它用，收了下一隻熊放大招要重編
+  drop(f) {
+    if (f.ghost) this.scene.remove(f.ghost.m.root, f.ghost.d.root);
+    for (const o of [f.model.root, f.shadow, f.beam, ...f.stars, f.mark?.arc, f.mark?.lab, f.lane?.m]) if (o) { this.scene.remove(o); release(o); }
+  }
   make(p, key, mk, alt) {
     const model = BUILD[p.ch]();
     if (p.mini && !CHARS[p.ch].npc) shade(model.root);
     else if (alt) recolor(model.root, p.ch);             // 同角色的第二隻：第二套色   // 拿可選角色當雜兵才壓成影子色；專門的雜兵（npc）照本來的顏色
     // 每隻自己一份材質（打中整隻閃白用；共用的話同色的別人也會跟著閃）
     const own = new Map();                               // 同一份材質複製一次就好（合併過的網格一隻只有一兩種）
-    model.root.traverse((o) => { if (o.isMesh && o.material?.isMeshToonMaterial) { if (!own.has(o.material)) own.set(o.material, o.material.clone()); o.material = own.get(o.material); } });
+    model.root.traverse((o) => { if (o.isMesh && o.material?.isMeshToonMaterial) { if (!own.has(o.material)) own.set(o.material, owned(o.material.clone())); o.material = own.get(o.material); } });
     const mats = [...own.values()];
     this.scene.add(model.root);
-    const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: '#070a04', transparent: true, opacity: 0.55, depthWrite: false }));
+    const shadow = new THREE.Mesh(owned(new THREE.CircleGeometry(1, 24)), owned(new THREE.MeshBasicMaterial({ color: '#070a04', transparent: true, opacity: 0.55, depthWrite: false })));
     shadow.rotation.x = -Math.PI / 2;
     this.scene.add(shadow);
     const beam = beamMesh(CHARS[p.ch].pal?.[0] || CHARS[p.ch].color);
@@ -246,6 +251,7 @@ export class View {
       this.renderer.getDrawingBufferSize(this.inkSize);
       this.ink.draw(this.scene, this.camera, [0, 0, this.inkSize.x, this.inkSize.y], k);
     }
+    flushReleased(this.renderer);                              // 這一幀拿掉的東西：新上場的已經畫過、接上著色器了，現在才放
   }
 
   event(S, e) {
@@ -745,7 +751,7 @@ export class View {
       if (q.t % 5 === 0) this.fx.trail(q.x * U - Math.sign(q.vx) * 0.35, q.y * U, c, 0.9, q.z * U, 0.1);
       if (q.t % 9 === 0) this.fx.bolts(q.x * U, q.y * U, ball ? m.userData.pop : '#bfeaff', 1, 0.4, q.z * U, 0.1);
     }
-    for (const [id, m] of this.projs) if (!live.has(id)) { this.scene.remove(m); this.projs.delete(id); if (!m.userData.gr) this.fx.pop(m.position.x, m.position.y, m.userData.pop, m.position.z); }
+    for (const [id, m] of this.projs) if (!live.has(id)) { this.scene.remove(m); release(m); this.projs.delete(id); if (!m.userData.gr) this.fx.pop(m.position.x, m.position.y, m.userData.pop, m.position.z); }
   }
   // 企鵝的火：著火的人身上冒火；吐火從嘴尖斜斜往前燒到地上（照 az 往前後擺）；火衝天身前噴火；地獄之門的門
   fireFx(S, p, v, m, C) {

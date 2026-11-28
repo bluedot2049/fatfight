@@ -3,7 +3,7 @@
 // 地上的東西的模型和擺法：幾個大形狀拼（kit 卡通明暗＋描邊）。拿著的輕東西掛在手上、重物頂在頭上、丟出去會轉。只讀狀態。
 
 import * as THREE from 'three';
-import { kit, merge } from './kit.js';
+import { kit, merge, owned, release } from './kit.js';
 import { tagInkAll } from './inkline.js';
 import { ITEMS, ITEM_LIFE } from '../sim/items.js';
 import { movesOf } from '../sim/card.js';
@@ -28,8 +28,8 @@ const LOOK = {
   torch(k, g) {
     k.caps(0.03, 0.26, '#6b4a2a', 0, 0.26, 0); k.ball(0.075, '#4a3220', 0, 0.56, 0, { sy: 1.3 });
     const fl = new THREE.Group();
-    const a = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 10), new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: 0.9 }));
-    const b = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 10), new THREE.MeshBasicMaterial({ color: '#ffe27a' }));
+    const a = new THREE.Mesh(owned(new THREE.ConeGeometry(0.08, 0.26, 10)), owned(new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: 0.9 })));
+    const b = new THREE.Mesh(owned(new THREE.ConeGeometry(0.045, 0.16, 10)), owned(new THREE.MeshBasicMaterial({ color: '#ffe27a' })));
     a.position.y = 0.13; b.position.y = 0.09; fl.add(a, b); fl.position.y = 0.6;
     g.add(fl); g.userData.flame = fl;
   },
@@ -189,6 +189,7 @@ export class ItemView {
     LOOK[k](kit(g), g);
     merge({ root: g });                             // 零件合成一個網格、描邊一起畫（kit.js）
     tagInkAll(g);                                   // 拿在手上疊在身前也有內線
+    g.userData.item = 1;                            // 拿在手上時角色下場不連它一起收（kit.js release）
     const sh = new THREE.Mesh(this.shGeo, this.shMat);
     sh.rotation.x = -Math.PI / 2;
     this.scene.add(g, sh);
@@ -240,8 +241,8 @@ export class ItemView {
       o.g.visible = !(q.hold < 0 && !S.quest && q.t > ITEM_LIFE - 150 && ((clock * 10) | 0) % 2 === 0);
       if (o.g.userData.flame) { const f = o.g.userData.flame; f.scale.set(1, 0.85 + 0.25 * Math.sin(clock * 23 + q.id), 1); }
     }
-    for (const [id, o] of this.m) if (!live.has(id)) { o.g.parent?.remove(o.g); this.scene.remove(o.sh); this.m.delete(id); }
+    for (const [id, o] of this.m) if (!live.has(id)) { o.g.parent?.remove(o.g); release(o.g); this.scene.remove(o.sh); this.m.delete(id); }
   }
 
-  clear() { for (const o of this.m.values()) { o.g.parent?.remove(o.g); this.scene.remove(o.sh); } this.m.clear(); }
+  clear() { for (const o of this.m.values()) { o.g.parent?.remove(o.g); release(o.g); this.scene.remove(o.sh); } this.m.clear(); }
 }

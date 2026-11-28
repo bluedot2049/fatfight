@@ -14,6 +14,32 @@ const ramp = (() => {
   t.needsUpdate = true;
   return t;
 })();
+// 收東西：每隻自己一份的材質、幾何、貼圖，建的時候 owned() 標起來；拿掉時 release(物件) 只收有標的
+// （零件、合併好的網格、快取的材質和貼圖是大家共用的，不動）。
+// 真的 dispose 等下一次畫完（flushReleased）：新上場的先接上同一支著色器，舊的才放掉，不會連著色器一起刪、下一隻又要重編。
+// 材質是某支著色器最後一個使用者（這種東西場上暫時沒有了，例如泡泡都破了）就不 dispose：著色器留著，下一顆不用重編；材質本身沒佔顯卡
+const trash = new Set();
+export const owned = (x) => { x.userData.owned = 1; return x; };
+export function release(root) {
+  const walk = (o) => {
+    if (o !== root && o.userData.item) return;     // 手上拿著的道具歸 items.js 收
+    if (o.geometry?.userData.owned) trash.add(o.geometry);
+    for (const m of [].concat(o.material || [])) if (m.userData.owned) { trash.add(m); if (m.map?.userData.owned) trash.add(m.map); }
+    for (const c of o.children) walk(c);
+  };
+  walk(root);
+}
+export function flushReleased(renderer) {
+  for (const x of trash) {
+    if (x.isMaterial) {
+      const ps = renderer.properties.get(x).programs;
+      if (ps && [...ps.values()].some((p) => p.usedTimes <= 1)) continue;
+    }
+    x.dispose();
+  }
+  trash.clear();
+}
+
 const mats = new Map();
 export function toon(color) {
   if (!mats.has(color)) mats.set(color, new THREE.MeshToonMaterial({ color, gradientMap: ramp }));

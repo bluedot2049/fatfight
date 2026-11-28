@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { CHARS } from '../sim/chars/index.js';
+import { owned } from './kit.js';
 
 // 1P 紅寶石、2P 藍寶石（介面的酒紅金色裡跳得出來；避開雜兵預告的暖黃、火的橘紅）；對戰的電腦和木樁用羊皮紙灰
 export const MARK = ['#ff4d5e', '#3d9bff'];
@@ -66,7 +67,7 @@ function labelTex(text, color) {
 // 一隻角色的標記：地上的弧＋浮字。w 是角色表的寬
 export function footMark(m, w) {
   const tex = TEX[m.c] || (TEX[m.c] = arcTex(m.c));
-  const arc = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));   // 面向左邊 scale.x 是負的，背面也要畫
+  const arc = new THREE.Mesh(owned(new THREE.PlaneGeometry(2, 2)), owned(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide })));   // 面向左邊 scale.x 是負的，背面也要畫
   arc.rotation.x = -Math.PI / 2;
   arc.renderOrder = 1;
   const rx = w / 1000 * 1.75;                                   // 比影子大一圈
@@ -75,7 +76,7 @@ export function footMark(m, w) {
   let lab = null;
   if (m.label) {
     const key = m.label + m.c;
-    lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX[key] || (TEX[key] = labelTex(m.label, m.c)), transparent: true, depthWrite: false, depthTest: false }));
+    lab = new THREE.Sprite(owned(new THREE.SpriteMaterial({ map: TEX[key] || (TEX[key] = labelTex(m.label, m.c)), transparent: true, depthWrite: false, depthTest: false })));
     lab.scale.set(0.62, 0.31, 1);
     lab.renderOrder = 11;
   }
@@ -111,7 +112,7 @@ function ringTex() {
   return t;
 }
 export function laneMark(w) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: RING || (RING = ringTex()), transparent: true, depthWrite: false, opacity: 0 }));
+  const m = new THREE.Mesh(owned(new THREE.PlaneGeometry(2, 2)), owned(new THREE.MeshBasicMaterial({ map: RING || (RING = ringTex()), transparent: true, depthWrite: false, opacity: 0 })));
   m.rotation.x = -Math.PI / 2;
   m.renderOrder = 1;
   m.visible = false;

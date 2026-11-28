@@ -94,14 +94,35 @@ export function meter() {
   return () => { an.getFloatTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v)); return p; };
 }
 
-// 這次發聲接到哪：pan 偏左偏右（-1–1），echo 送多少回音，verb 送多少殘響，hall 送多少大招回音
+// 這次發聲接到哪：pan 偏左偏右（-1–1），echo 送多少回音，verb 送多少殘響，hall 送多少大招回音。
+// 接點是共用的（以前每一聲新做一個增益、一個左右聲道、幾個送出，一秒幾十個節點）：左右分 17 格（0.1 一格）各一個聲道，
+// 送出照份量共用，每種「哪一格＋送多少」的組合一個固定的增益，用過就留著（實際用到的組合幾十個）
 let dest = null;
+const lanes = new Map(), sends = new Map(), routes = new Map();
+function lane(pi) {
+  let L = lanes.get(pi);
+  if (!L) {
+    if (ctx.createStereoPanner) { L = ctx.createStereoPanner(); L.pan.value = pi / 10; L.connect(sfxBus); } else L = sfxBus;
+    lanes.set(pi, L);
+  }
+  return L;
+}
+function send(bus, k, amt) {
+  let n = sends.get(k + amt);
+  if (!n) { n = ctx.createGain(); n.gain.value = amt; n.connect(bus); sends.set(k + amt, n); }
+  return n;
+}
 function route(pan = 0, echo = 0, verb = 0, hall = 0) {
-  const g = ctx.createGain();
-  if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, pan)); g.connect(p); p.connect(sfxBus); } else g.connect(sfxBus);
-  if (echo > 0) { const e = ctx.createGain(); e.gain.value = echo; g.connect(e); e.connect(echoIn); }
-  if (verb > 0) { const e = ctx.createGain(); e.gain.value = verb; g.connect(e); e.connect(verbIn); }
-  if (hall > 0) { const e = ctx.createGain(); e.gain.value = hall; g.connect(e); e.connect(hallIn); }
+  const pi = Math.round(Math.max(-0.8, Math.min(0.8, pan)) * 10), key = `${pi}|${echo}|${verb}|${hall}`;
+  let g = routes.get(key);
+  if (!g) {
+    g = ctx.createGain();
+    g.connect(lane(pi));
+    if (echo > 0) g.connect(send(echoIn, 'e', echo));
+    if (verb > 0) g.connect(send(verbIn, 'v', verb));
+    if (hall > 0) g.connect(send(hallIn, 'h', hall));
+    routes.set(key, g);
+  }
   dest = g;
 }
 // 中間插一個效果：via(crush(4), () => { 這裡發的聲音都會過它 })
@@ -136,11 +157,12 @@ function tone(t, dur, f0, f1, peak, type = 'sine', a = 0.004) {
   o.start(t); o.stop(t + dur + a + 0.05);
 }
 
-// 放一個合成好的音檔（接到現在的 dest）。rate 音高（播放速度）、g 音量、late 晚幾秒
-function buf(b, rate = 1, g = 1, late = 0) {
+// 放一個合成好的音檔（接到現在的 dest）。rate 音高（播放速度）、g 音量、late 晚幾秒；
+// ctl：之後要收掉（揮空被打斷）才另外接一個音量，不然音量剛好 1 就直接接，少一個節點
+function buf(b, rate = 1, g = 1, late = 0, ctl = false) {
   const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
-  const n = ctx.createGain(); n.gain.value = g;
-  s.connect(n); n.connect(dest);
+  let n = null;
+  if (g !== 1 || ctl) { n = ctx.createGain(); n.gain.value = g; s.connect(n); n.connect(dest); } else s.connect(dest);
   s.start(ctx.currentTime + late);
   return { s, n };
 }
@@ -159,11 +181,40 @@ let voices = 0;                                  // 現在同時在響幾個打�
 
 // ---------- 超能力的零件 ----------
 // 劈啪：一把很短的雜訊點（電弧、碎石）。late 越大越擠在後面（蓄力越來越密）
+// 以前一粒現做三個節點（雜訊、帶通、音量），一把十幾到幾十粒；現在照同一個配方（白雜訊過帶通 Q 1.6、2 毫秒起音、指數掉到 -80 dB）
+// 先算成一段音檔，一把只放一個。同樣的參數留兩個變體輪流；全部加起來超過 CRK_MAX 個樣本就丟最久沒用的
+const CRK_MAX = 400000;   // 上限約 1.6 MB。取樣率跟裝置一樣：白雜訊過同一個帶通，取樣率低的會比較大聲、比較悶，跟以前對不上
+const crk = new Map();
+let crkSize = 0;
 function crackle(t, dur, n, f, peak, late = 1) {
-  for (let i = 0; i < n; i++) {
-    const at = t + dur * Math.pow(Math.random(), late);
-    noise(at, 0.004 + Math.random() * 0.014, f * (0.55 + Math.random() * 0.9), 1.6, peak * (0.35 + Math.random() * 0.65));
+  const key = `${dur.toFixed(2)}|${n | 0}|${Math.round(f)}|${peak.toFixed(2)}|${late}`;
+  let e = crk.get(key);
+  if (e) crk.delete(key); else e = { a: [], i: 0 };
+  crk.set(key, e);                                // 放到最後＝最近用過
+  if (e.a.length < 2) {
+    const b = crackleBuf(dur, n | 0, f, peak, late);
+    e.a.push(b); crkSize += b.length;
+    for (const [k, o] of crk) { if (crkSize <= CRK_MAX || o === e) break; crk.delete(k); for (const x of o.a) crkSize -= x.length; }
   }
+  const s = ctx.createBufferSource(); s.buffer = e.a[e.i++ % e.a.length];
+  s.connect(dest); s.start(t);
+}
+function crackleBuf(dur, n, f, peak, late) {
+  const R = ctx.sampleRate, na = Math.round(0.002 * R), o = new Float32Array(Math.ceil((dur + 0.022) * R));
+  for (let j = 0; j < n; j++) {
+    const s0 = Math.round(dur * Math.pow(Math.random(), late) * R), nd = Math.round((0.004 + Math.random() * 0.014) * R);
+    const w = (2 * Math.PI * Math.min(f * (0.55 + Math.random() * 0.9), R * 0.45)) / R, al = Math.sin(w) / 3.2, a0 = 1 + al;   // 帶通（跟 BiquadFilter 一樣的算法）
+    const b0 = al / a0, a1 = (-2 * Math.cos(w)) / a0, a2 = (1 - al) / a0, pk = peak * (0.35 + Math.random() * 0.65);
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < na + nd && s0 + i < o.length; i++) {
+      const x = Math.random() * 2 - 1, y = b0 * (x - x2) - a1 * y1 - a2 * y2;
+      x2 = x1; x1 = x; y2 = y1; y1 = y;
+      o[s0 + i] += y * (i < na ? 0.0001 * Math.pow(pk / 0.0001, i / na) : pk * Math.pow(0.0001 / pk, (i - na) / nd));
+    }
+  }
+  const b = ctx.createBuffer(1, o.length, R);
+  b.getChannelData(0).set(o);
+  return b;
 }
 // 低吼：悶住的雜訊，音量亂晃（雷的尾巴、地鳴）。grow 1＝越來越大聲（蓄力）
 function rumble(t, dur, peak, f = 120, grow = 0) {
@@ -1056,7 +1107,7 @@ export function sfxState(S, panOf = () => 0) {
       else if (f.mv === 'runS') play('slide', { ch: f.ch }, pan);
       else if (m && (m.kind === 'n' || !m.kind)) {
         const b = BK.pick('sw:' + f.ch + ':' + f.mv, (S.f * 2654435761 + i * 40503) >>> 0);
-        if (b) { route(pan); swing[i] = { ...buf(b, jit((S.f * 97 + i) >>> 0, 0, 0.08), 1), mv: f.mv }; }
+        if (b) { route(pan); swing[i] = { ...buf(b, jit((S.f * 97 + i) >>> 0, 0, 0.08), 1, 0, true), mv: f.mv }; }
         else play('swing', { heavy: (m.hits?.[0]?.dmg || 0) >= 55, ch: f.ch }, pan);
       }
     }

@@ -3,7 +3,7 @@
 // 特效（超能力）：打中的白芯光爆、衝擊波、電弧、橫向閃光、往上飄的能量粒、集氣往內吸、光柱、防禦的念力護罩、泡泡、地裂、超必殺的浪、胖鼠的落雷和月牙刀光和水滴衝擊波。只看狀態和事件，不改遊戲。（角色背後的氣焰 Aura 先不用）
 
 import * as THREE from 'three';
-import { kit } from './kit.js';
+import { kit, owned } from './kit.js';
 import { Batch } from './batch.js';
 
 // 刷子邊的圓：從中心往外一筆一筆刷，邊緣參差，照影片的氣焰
@@ -164,7 +164,7 @@ function boltTex(seed) {
 
 const TEX = {};
 const PLANE = new THREE.PlaneGeometry(1, 1);
-const sprite = (tex, color, opacity = 1) => new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
+const sprite = (tex, color, opacity = 1) => new THREE.Sprite(owned(new THREE.SpriteMaterial({ map: tex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false })));   // 貼圖共用，材質每個自己的
 
 // 實心圓（煙塵）、整張白（地上的裂口）：跟其他小圖疊在一起給 batch 用
 function fillCanvas(round) {
@@ -434,7 +434,7 @@ export function bubbleMesh() {
   const g = new THREE.Group();
   const k = kit(g);
   const b = k.ball(0.17, '#5cc8e0', 0, 0, 0);
-  b.children[0].material = b.children[0].material.clone();
+  b.children[0].material = owned(b.children[0].material.clone());
   b.children[0].material.transparent = true;
   b.children[0].material.opacity = 0.75;
   k.ball(0.04, '#ffffff', -0.06, 0.07, 0.12, { line: false });
@@ -459,16 +459,16 @@ export function beamMesh(color) {
   const grd = g.createLinearGradient(0, 0, 0, 64);
   grd.addColorStop(0, 'rgba(255,255,255,0)'); grd.addColorStop(0.5, 'rgba(255,255,255,0.6)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = grd; g.fillRect(0, 0, 256, 64);
-  const t = new THREE.CanvasTexture(c);
+  const t = owned(new THREE.CanvasTexture(c));
   t.wrapS = THREE.RepeatWrapping;
-  const geo = new THREE.BufferGeometry();
+  const geo = owned(new THREE.BufferGeometry());
   const idx = [];
   for (let i = 0; i < BEAM_N - 1; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   geo.setIndex(idx);
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BEAM_N * 6), 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(BEAM_N * 4), 2));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(BEAM_N * 6), 3));
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, color, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(geo, owned(new THREE.MeshBasicMaterial({ map: t, color, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
   m.frustumCulled = false;
   return m;
 }
@@ -495,7 +495,7 @@ export function shapeBeam(mesh, bs, u, wob) {
 
 // 地上一圈（火焰爆擊的預告）：貼地的環，view 自己縮放、自己收
 export function ringMesh(color) {
-  const m = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ map: TEX.ring || (TEX.ring = ringTex()), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const m = new THREE.Mesh(PLANE, owned(new THREE.MeshBasicMaterial({ map: TEX.ring || (TEX.ring = ringTex()), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
   m.rotation.x = -Math.PI / 2;
   return m;
 }

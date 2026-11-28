@@ -104,6 +104,9 @@ for (const T of Object.values(TRACKS)) {
   T.roots = T.chords.map(([r]) => midi(r));
 }
 
+// 往前排幾秒：主執行緒卡住（GC、某一幀比較久、手機發熱降頻）這麼久以內，音符照樣準時。
+// 音量、悶掉、超必殺吸走都掛在總線上（level／muffle／suck），不是排在音符裡，排多遠反應都一樣快
+const AHEAD = 0.6;
 let cur = null;          // 正在播的：{ T, name, gain, pos, next, loops }
 let timer = null, want = null, turn = -1, duckNode = null, suckNode = null, muffled = false, level = 1;
 
@@ -116,41 +119,80 @@ function output(a) {
   return duckNode;
 }
 
+// 一首曲子開頭就把聲部建好，一直開到這首結束：振盪器一直在跑、平常音量是 0，音符只排「什麼時候換音高、音量怎麼起落」，不新建節點
+// （以前一個音符現做 2–4 個節點，一秒八十個，手機的聲音執行緒和 GC 吃不消）。
+// 同一個樂器前一個音的尾巴還沒收、下一個就來了（快歌的低音連三下），要幾個聲部輪流：每個樂器開幾個寫在下面，照最快那首算的
 function begin(a, name) {
-  const g = a.ctx.createGain();
+  const ctx = a.ctx, t0 = ctx.currentTime;
+  const g = ctx.createGain();
   g.gain.value = level;
   g.connect(output(a));
+  const srcs = [];
   // 各樂器先過自己的濾波
-  const mk = (type, f, q = 0.7) => { const n = a.ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.connect(g); return n; };
-  cur = { T: TRACKS[name], name, gain: g, pos: 0, bar: 0, next: a.ctx.currentTime + 0.08, loops: 0, sec: 0, lead: mk('lowpass', 3400), bass: mk('lowpass', 620, 3), arp: mk('lowpass', 2600), drum: g };
+  const mk = (type, f, q = 0.7) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.connect(g); return n; };
+  const lead = mk('lowpass', 3400), bass = mk('lowpass', 620, 3), arp = mk('lowpass', 2600);
+  const osc = (type, to, detune = 0) => {
+    const o = ctx.createOscillator(); o.type = type; o.detune.value = detune;
+    const v = ctx.createGain(); v.gain.value = 0;
+    o.connect(v); v.connect(to); o.start(t0); srcs.push(o);
+    return { f: o.frequency, g: v.gain };
+  };
+  // 鼓的雜訊：一條一直循環的雜訊，分給小鼓、鈸、過門各自的濾波
+  const noise = ctx.createBufferSource(); noise.buffer = a.noiseBuf; noise.loop = true; noise.start(t0); srcs.push(noise);
+  const hiss = (type, f) => {
+    const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f;
+    const v = ctx.createGain(); v.gain.value = 0;
+    noise.connect(fl); fl.connect(v); v.connect(g);
+    return { f: fl.frequency, g: v.gain };
+  };
+  const pool = (n, make) => ({ vs: Array.from({ length: n }, make), busy: new Array(n).fill(0) });
+  cur = { T: TRACKS[name], name, gain: g, srcs, pos: 0, bar: 0, next: t0 + 0.08, loops: 0, sec: 0,
+    bass: pool(3, () => [osc('sawtooth', bass), osc('sine', bass)]),
+    lead: pool(2, () => [osc('square', lead), osc('sawtooth', lead, 9)]),
+    arp: pool(2, () => [osc('square', arp)]),
+    kick: pool(1, () => [osc('sine', g)]),
+    tick: pool(2, () => [osc('triangle', g)]),
+    snare: pool(2, () => [hiss('bandpass', 1900)]),
+    hat: pool(1, () => [hiss('highpass', 7500)]),
+    fill: pool(2, () => [hiss('bandpass', 1500)]),
+  };
 }
 function end(a, fade = 0.4) {
   if (!cur) return;
   const g = cur.gain, t = a.ctx.currentTime;
   g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0.0001, t + fade);
+  for (const s of cur.srcs) s.stop(t + fade + 0.05);
   setTimeout(() => g.disconnect(), (fade + 1.5) * 1000);
   cur = null;
 }
 
-function voice(a, to, type, f, t, dur, peak, atk = 0.006, sus = 0.6) {
-  const o = a.ctx.createOscillator(); o.type = type; o.frequency.value = f;
-  const g = a.ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.linearRampToValueAtTime(peak, t + atk);
-  g.gain.linearRampToValueAtTime(peak * sus, t + Math.min(dur, atk + 0.08));
-  g.gain.setValueAtTime(peak * sus, t + dur);
-  g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.05);
-  o.connect(g); g.connect(to);
-  o.start(t); o.stop(t + dur + 0.08);
-  return o;
+// 挑一個空著的聲部（都在響就挑最快收尾的），記到 until 為止在用
+function pick(p, t, until) {
+  let i = p.busy.findIndex((b) => b <= t);
+  if (i < 0) i = p.busy.indexOf(Math.min(...p.busy));
+  p.busy[i] = until;
+  return p.vs[i];
 }
-function hitNoise(a, to, t, dur, type, f, peak) {
-  const s = a.ctx.createBufferSource(); s.buffer = a.noiseBuf;
-  const fl = a.ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f;
-  const g = a.ctx.createGain();
-  g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(fl); fl.connect(g); g.connect(to);
-  s.start(t, (t * 7.3) % 0.8); s.stop(t + dur + 0.02);
+// 一個音：音量起來、掉到 sus 撐住、放開收掉（跟以前一個音符一個振盪器的包絡一樣）
+function env(g, t, dur, peak, atk, sus) {
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(0, t);
+  g.linearRampToValueAtTime(peak, t + atk);
+  g.linearRampToValueAtTime(peak * sus, t + Math.min(dur, atk + 0.08));
+  g.setValueAtTime(peak * sus, t + dur);
+  g.linearRampToValueAtTime(0, t + dur + 0.05);
+}
+// parts：[[峰值, sus]…]，一個聲部裡每個振盪器一組（低音鋸齒＋正弦、主旋律方波＋鋸齒）
+function note(p, t, f, dur, atk, parts) {
+  const v = pick(p, t, t + dur + 0.06);
+  parts.forEach(([peak, sus], k) => { v[k].f.setValueAtTime(f, t); env(v[k].g, t, dur, peak, atk, sus); });
+}
+// 鼓的雜訊一下：f 濾波的頻率（過門每下往上）
+function hit(p, t, dur, f, peak) {
+  const [v] = pick(p, t, t + dur + 0.02);
+  v.f.setValueAtTime(f, t);
+  v.g.cancelScheduledValues(t);
+  v.g.setValueAtTime(peak, t); v.g.exponentialRampToValueAtTime(0.0001, t + dur); v.g.setValueAtTime(0, t + dur + 0.005);
 }
 
 // 排第 pos 格（16 分音符）在時間 t 要響的東西
@@ -165,36 +207,34 @@ function schedule(a, c, t) {
   const drumsFull = sec !== 'I' || bar >= 1, breakdown = sec === 'B';
   // 鼓
   if (T.k[step] === 'x' && (!breakdown || step % 8 === 0)) {
-    const o = a.ctx.createOscillator(), g = a.ctx.createGain();
-    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
-    g.gain.setValueAtTime(0.55 * soft, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-    o.connect(g); g.connect(c.drum); o.start(t); o.stop(t + 0.2);
+    const [k] = pick(c.kick, t, t + 0.18);
+    k.f.cancelScheduledValues(t); k.f.setValueAtTime(150, t); k.f.exponentialRampToValueAtTime(42, t + 0.11);
+    k.g.cancelScheduledValues(t);
+    k.g.setValueAtTime(0, t); k.g.linearRampToValueAtTime(0.55 * soft, t + 0.002);   // 振盪器一直在轉、不是從零開始：起音給 2 毫秒，不然會喀一聲
+    k.g.exponentialRampToValueAtTime(0.0001, t + 0.16); k.g.setValueAtTime(0, t + 0.165);
   }
-  if (T.s[step] === 'x' && drumsFull && !breakdown) { hitNoise(a, c.drum, t, 0.13, 'bandpass', 1900, 0.3 * soft); voice(a, c.drum, 'triangle', 185, t, 0.05, 0.14 * soft, 0.002, 0.3); }
-  if (T.h[step] === 'x' && drumsFull) hitNoise(a, c.drum, t, step % 4 === 2 ? 0.07 : 0.03, 'highpass', 7500, (step % 4 === 0 ? 0.09 : 0.055) * soft);
+  if (T.s[step] === 'x' && drumsFull && !breakdown) { hit(c.snare, t, 0.13, 1900, 0.3 * soft); note(c.tick, t, 185, 0.05, 0.002, [[0.14 * soft, 0.3]]); }
+  if (T.h[step] === 'x' && drumsFull) hit(c.hat, t, step % 4 === 2 ? 0.07 : 0.03, 7500, (step % 4 === 0 ? 0.09 : 0.055) * soft);
   // 過門：段落最後一小節的後半拍小鼓連打
-  if (bar === secLen - 1 && step >= 12 && !T.soft && sec !== 'I') hitNoise(a, c.drum, t, 0.09, 'bandpass', 1500 + step * 60, 0.2 + (step - 12) * 0.04);
+  if (bar === secLen - 1 && step >= 12 && !T.soft && sec !== 'I') hit(c.fill, t, 0.09, 1500 + step * 60, 0.2 + (step - 12) * 0.04);
   // 低音
   const b = T.bass[step];
   if (b !== '.') {
     const n = root + (b === 'o' ? 12 : b === '5' ? 7 : 0);
-    voice(a, c.bass, 'sawtooth', hz(n), t, sd * 1.6, 0.2 * soft, 0.004, 0.7);
-    voice(a, c.bass, 'sine', hz(n), t, sd * 1.6, 0.16 * soft, 0.004, 0.8);
+    note(c.bass, t, hz(n), sd * 1.6, 0.004, [[0.2 * soft, 0.7], [0.16 * soft, 0.8]]);
   }
   // 分解和弦
   if (sec === 'A2' || sec === 'B') {
     const tones = [0, third, 7, 12];
     const n = root + 24 + tones[ARP[step]] + (breakdown && step % 4 === 3 ? 12 : 0);
-    voice(a, c.arp, 'square', hz(n), t, sd * 0.8, (breakdown ? 0.06 : 0.04) * (T.soft ? 1.3 : 1), 0.003, 0.4);
+    note(c.arp, t, hz(n), sd * 0.8, 0.003, [[(breakdown ? 0.06 : 0.04) * (T.soft ? 1.3 : 1), 0.4]]);
   }
   // 主旋律
   if (sec === 'A' || sec === 'A2') {
     for (const [at, n, len] of T.notes[ci]) {
       if (at !== step) continue;
       const d = len * sd * 0.92, p = T.soft ? 0.07 : 0.1;
-      voice(a, c.lead, 'square', hz(n), t, d, p, 0.006, 0.65);
-      const o2 = voice(a, c.lead, 'sawtooth', hz(n), t, d, p * 0.6, 0.006, 0.65);
-      o2.detune.value = 9;
+      note(c.lead, t, hz(n), d, 0.006, [[p, 0.65], [p * 0.6, 0.65]]);   // 方波＋鋸齒（鋸齒偏高 9 音分，begin 裡設好）
     }
   }
   // 往下一格；段落結束換下一段，整個 form 跑完算一輪
@@ -216,7 +256,7 @@ function tick() {
   if (!cur) return;
   // 分頁切走很久回來：不要補排一大串舊的
   if (cur.next < a.ctx.currentTime - 0.3) cur.next = a.ctx.currentTime + 0.05;
-  while (cur.next < a.ctx.currentTime + 0.14) {
+  while (cur.next < a.ctx.currentTime + AHEAD) {
     cur.next += schedule(a, cur, cur.next);
     // 戰鬥曲播完兩輪換下一首
     if (cur.loops >= 2 && cur.pos % 16 === 0 && cur.bar === 0 && BATTLE.includes(cur.name)) { nextBattle(); break; }

@@ -3,7 +3,7 @@
 // 闖關場地機關的畫面：甲板炮（炮身轉向、點火冒火花、轟完往後坐、能點的時候腳下一圈光）、洋流（水裡一條條往同一邊竄的流線）。只讀 S.tr。
 
 import * as THREE from 'three';
-import { kit, merge } from './kit.js';
+import { kit, merge, owned, release } from './kit.js';
 
 const U = 1 / 1000;
 
@@ -25,11 +25,11 @@ function gunMesh() {
   yaw.position.y = 0.62;
   g.add(yaw);
   // 點火：炮尾一團小火花
-  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const spark = new THREE.Mesh(owned(new THREE.SphereGeometry(0.07, 8, 6)), owned(new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })));
   spark.position.set(-0.46, 0.16, 0);
   yaw.add(spark);
   // 能點的時候腳下一圈暖金色的光
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40), new THREE.MeshBasicMaterial({ color: '#ffd88a', transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const ring = new THREE.Mesh(owned(new THREE.RingGeometry(0.62, 0.74, 40)), owned(new THREE.MeshBasicMaterial({ color: '#ffd88a', transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.006;
   g.add(ring);
   g.scale.setScalar(1.35);
@@ -79,7 +79,7 @@ export class TrapView {
       o.ring.visible = ready;
       if (ready) o.ring.material.opacity = 0.28 + 0.22 * Math.sin(clock * 4 + q.id);
     }
-    for (const [id, o] of this.m) if (!live.has(id)) { this.scene.remove(o.g); this.m.delete(id); }
+    for (const [id, o] of this.m) if (!live.has(id)) { this.scene.remove(o.g); release(o.g); this.m.delete(id); }
 
     // 洋流：預告時只偏一點點，流的時候整片竄過去
     const c = tr.find((q) => q.k === 'current');
@@ -99,5 +99,5 @@ export class TrapView {
   }
 
   fired(id) { const o = this.m.get(id); if (o) o.kick = 1; }
-  clear() { for (const o of this.m.values()) this.scene.remove(o.g); this.m.clear(); }
+  clear() { for (const o of this.m.values()) { this.scene.remove(o.g); release(o.g); } this.m.clear(); }
 }
