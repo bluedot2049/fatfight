@@ -548,6 +548,52 @@ export function recolor(root, ch) {
 }
 
 const MAKE = { manatee: buildManatee, marmot: buildMarmot, elephant: buildElephant, penguin: buildPenguin, dog: buildDog, bear: buildBear, sealion: buildSealion, hammer: buildHammer, squid: buildSquid, frog: buildFrog, mushroom: buildMushroom, moss: buildMoss, dwarf: buildDwarf, ...FOREST, ...MOON };
+// 苦無（朝 +x，尖端在 +0.2）：爛熊丟的飛行道具、站姿反握在手上的都是這支
+export function kunaiMesh() {
+  const g = new THREE.Group();
+  const k = kit(g);
+  k.cone(0.042, 0.2, '#5a5664', 0.1, 0, 0, { rz: -Math.PI / 2, sz: 0.35 });
+  k.box(0.11, 0.026, 0.026, '#2a2430', -0.05, 0, 0);
+  k.ball(0.03, '#2a2430', -0.13, 0, 0, { sx: 0.4 });
+  return merge({ root: g }).root;
+}
+// 站姿帶的小東西（poses.js STANCE 的 kn cw）：爛熊近手反握的苦無、近肩上停的一隻烏鴉。建模型時掛上去，showProps 照姿勢開關
+export function stanceProps(model, base) {
+  const P = {};
+  if (base.kn) {
+    P.kn = kunaiMesh();
+    P.kn.position.set(-0.02, -0.31, 0.05);
+    P.kn.rotation.set(0.35, Math.PI / 2, 0);        // 反握：刀尖往後、貼著手臂
+    P.kn.scale.setScalar(1.5);
+    model.J.aN.add(P.kn);
+  }
+  if (base.cw) {
+    const C = '#1e1a24', g = new THREE.Group(), k = kit(g);
+    k.ball(0.07, C, 0, 0, 0, { sx: 0.85, sy: 0.9, sz: 1.5 });                       // 身體（朝 +z）
+    k.ball(0.05, C, 0, 0.075, 0.08);                                                   // 頭
+    k.cone(0.02, 0.075, '#4a4452', 0, 0.07, 0.15, { rx: Math.PI / 2, line: false });   // 嘴
+    k.ball(0.06, C, 0, -0.01, -0.12, { sx: 0.5, sy: 0.25, sz: 1.3, rx: 0.4 });       // 尾巴
+    g.position.set(-0.33, 0.3, 0.02);
+    g.scale.setScalar(1.25);
+    g.rotation.y = 0.55;                              // 側面朝對手（從鏡頭看得到嘴和尾巴的輪廓）
+    P.cw = g;
+    model.J.upper.add(g);
+  }
+  model.props = P;
+  return P;
+}
+// 照這幀的姿勢開關（出招、被打的時候收起來）；烏鴉偶爾歪頭
+export function showProps(model, pose, clock, hold = false) {
+  const P = model.props;
+  if (!P) return;
+  if (P.kn) P.kn.visible = pose.kn > 0.4 && !hold;
+  if (P.cw) {
+    P.cw.visible = pose.cw > 0.4;
+    const k = Math.sin(clock * 1.3) > 0.7 ? 1 : 0;
+    P.cw.rotation.set(0.1 * Math.sin(clock * 9) * k, 0.55 - 0.6 * k, 0);   // 偶爾轉頭看鏡頭
+  }
+}
+
 // 建好之後身體和上身接成一層（kit.js 的 fuse）；身體會拉長的（臘腸狗）不接。每個關節發一個內線編號（inkline.js）
 // 再把同一個關節底下的零件合成一個網格（kit.js 的 merge，描邊一起畫）
 // ?nomerge 不合（對照用；OPT.merge 也可以在頁面裡切）

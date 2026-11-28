@@ -3,8 +3,9 @@
 // 選角兩邊大卡上站的 3D 角色：一張透明的畫布蓋在選單上面，每張大卡在自己的畫框裡畫一隻，比框大、頭手伸出框（腳踩在框底）。框的位置每幀從 DOM 讀（.scard.big .win）。
 
 import * as THREE from 'three';
-import { BUILD, recolor } from './models.js';
-import { poseOf, applyPose, ZERO } from './poses.js';
+import { BUILD, recolor, stanceProps, showProps } from './models.js';
+import { poseOf, applyPose, ZERO, stanceOf } from './poses.js';
+import { fireballMesh } from './fx.js';
 import { ROSTER } from '../sim/chars/index.js';
 import { InkLines } from './inkline.js';
 import { compile } from './prewarm.js';
@@ -36,6 +37,9 @@ export class CardStage {
     this.cam.position.set(0, 0, 10);
     // 每隻角色本色、換色各一份（讀取時全部建好編好，換人不頓）
     this.lib = {};
+    this.fire = fireballMesh();                                  // 企鵝托在鰭上的火（站姿 fl）
+    this.fire.visible = false;
+    this.scene.add(this.fire);
     for (const c of ROSTER) for (const alt of [false, true]) this.model(c.id, alt);
     this.slots = [0, 1].map(() => ({ key: '', pose: { ...ZERO }, f: null, ok: false, pop: 0 }));
     this.clock = 0;
@@ -47,6 +51,7 @@ export class CardStage {
     const k = id + (alt ? '~' : '');
     if (!this.lib[k]) {
       const m = BUILD[id]();
+      stanceProps(m, stanceOf(id).base);
       if (alt) recolor(m.root, id);
       m.root.visible = false;
       this.scene.add(m.root);
@@ -61,6 +66,7 @@ export class CardStage {
   async warm() {
     const all = Object.values(this.lib);
     for (const m of all) m.root.visible = true;
+    this.fire.visible = true;
     await compile(this.r, this.scene, this.cam);
     this.r.setScissorTest(false);
     this.r.clear();
@@ -68,6 +74,7 @@ export class CardStage {
     if (this.ink) { const sz = this.r.getDrawingBufferSize(new THREE.Vector2()); this.ink.draw(this.scene, this.cam, [0, 0, sz.x, sz.y]); }
     this.r.clear();
     for (const m of all) m.root.visible = false;
+    this.fire.visible = false;
   }
 
   render(dt) {
@@ -97,10 +104,19 @@ export class CardStage {
       for (const k in target) s.pose[k] += (target[k] - s.pose[k]) * 0.3;
       m.root.visible = true;
       applyPose(m, s.pose);
+      showProps(m, s.pose, this.clock + side);
       const face = side ? -1 : 1;                               // 兩邊都面向中間
       m.root.scale.set(face, 1, 1);
       m.root.rotation.y = -0.55 * face;
       m.root.position.set(0, 0, 0);
+      this.fire.visible = s.pose.fl > 0.05;
+      if (this.fire.visible) {
+        m.root.updateMatrixWorld(true);
+        m.J.aF.localToWorld(this.fire.position.set(0.02, -0.55, 0.12));
+        this.fire.position.y += 0.12 + 0.06 * s.pose.fl;
+        this.fire.scale.setScalar((0.17 + 0.012 * Math.sin(this.clock * 13)) * s.pose.fl);
+        this.fire.userData.outer.material.rotation += dt * 4;
+      }
       // 畫的範圍：框往上多留七成、左右各四成（頭手伸出框），下緣就是框的下緣
       const V = { x: b.left - b.width * 0.4, y: b.top - b.height * 0.7, w: b.width * 1.8, h: b.height * 1.7 };
       const e = 1 - (1 - s.pop) ** 3, pop = 0.82 + 0.18 * e + 0.05 * Math.sin(e * Math.PI);   // 彈一下
@@ -119,6 +135,7 @@ export class CardStage {
       this.r.render(this.scene, this.cam);
       if (this.ink) { const pr = this.r.getPixelRatio(); this.ink.draw(this.scene, this.cam, [V.x, vy, V.w, V.h].map((v) => Math.floor(v * pr))); }
       m.root.visible = false;
+      this.fire.visible = false;
     }
   }
 }

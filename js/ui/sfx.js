@@ -11,6 +11,7 @@ import { movesOf } from '../sim/card.js';
 import { speak, speakTai, grunt } from './voice.js';
 import * as D from './drama.js';
 import * as BK from './sfxbank.js';
+import { tauntOf, stanceOf } from '../view/poses.js';
 const JP = typeof location !== 'undefined' && new URLSearchParams(location.search).has('jp');   // ?jp 念回日語，對照用
 export const TAI_SP = 0.8;   // 台語念必殺比超必殺快兩成（一拍的秒數乘這個）
 
@@ -909,6 +910,36 @@ const SND = {
   ko() { D.bind(ctx, noiseBuf, dest); D.ko(ctx.currentTime); },
   land({ hard }) { const t = ctx.currentTime; if (hard) { noise(t, 0.12, 180, 0.8, 0.5, 'lowpass'); tone(t, 0.14, 110, 45, 0.5); } else noise(t, 0.05, 260, 0.9, 0.2, 'lowpass'); },
   jump() { const t = ctx.currentTime; tone(t, 0.09, 260, 560, 0.1, 'triangle'); noise(t, 0.07, 900, 1.5, 0.08, 'bandpass', 2200); },
+  // 站久了耍帥（poses.js STANCE 的 mark 那一刻；k 第幾個 mark）：每隻一種，比打鬥的聲音小
+  taunt({ ch, k = 0 }) {
+    const t = ctx.currentTime;
+    if (ch === 'manatee') {                // 勾手：水裡冒泡、捲一下水
+      noise(t, 0.35, 500, 1, 0.07, 'lowpass', 1300, 0.08);
+      for (let i = 0; i < 4; i++) tone(t + 0.04 + i * 0.06, 0.07, 420 + i * 90, 1100 + i * 120, 0.09);
+    } else if (ch === 'marmot') {          // 兩拳互敲：悶的一下＋電劈啪（第三下重一點）
+      const big = k === 2 ? 1.4 : 1;
+      tone(t, 0.08, 170, 70, 0.3 * big); noise(t, 0.03, 1500, 1.5, 0.16 * big);
+      noise(t + 0.01, 0.07, 5200, 2, 0.08 * big, 'highpass'); tone(t + 0.01, 0.05, 2400, 900, 0.03 * big, 'sawtooth');
+    } else if (ch === 'elephant') {        // 四股踩地：低低一聲轟＋碎石
+      tone(t, 0.4, 95, 36, 0.55); noise(t, 0.28, 320, 0.7, 0.32, 'lowpass', 90); noise(t + 0.03, 0.22, 1900, 1, 0.05);
+    } else if (ch === 'penguin') {         // 一握炸開：火呼一下
+      noise(t, 0.5, 600, 0.8, 0.26, 'bandpass', 2600, 0.015); tone(t, 0.28, 130, 55, 0.25);
+      for (let i = 0; i < 5; i++) noise(t + 0.05 + i * 0.05 + Math.random() * 0.03, 0.02, 4200, 3, 0.05, 'highpass');
+    } else if (ch === 'dog') {             // 仰天長嚎：往上滑、拉長、尾巴帶顫音往下
+      const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(620, t + 0.35);
+      o.frequency.setValueAtTime(620, t + 0.8); o.frequency.exponentialRampToValueAtTime(430, t + 1.3);
+      lfo.frequency.value = 5.5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(14, t + 0.6);
+      f.type = 'bandpass'; f.frequency.value = 950; f.Q.value = 1.3;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.15); g.gain.setValueAtTime(0.12, t + 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.35);
+      lfo.connect(lg); lg.connect(o.frequency); o.connect(f); f.connect(g); g.connect(dest);
+      o.start(t); lfo.start(t); o.stop(t + 1.4); lfo.stop(t + 1.4);
+    } else {                               // 爛熊結印：清的鈴兩聲＋一點沙沙的光
+      tone(t, 0.9, 1320, 1320, 0.06, 'sine', 0.008); tone(t, 0.9, 1985, 1980, 0.035, 'sine', 0.008);
+      tone(t + 0.09, 1.0, 880, 878, 0.05, 'sine', 0.008); noise(t, 0.5, 6000, 4, 0.03, 'bandpass', 3000, 0.12);
+    }
+  },
   dash() { const t = ctx.currentTime; noise(t, 0.14, 500, 1.5, 0.16, 'bandpass', 1800); },
   // 滑行：貼地磨過去的沙沙聲（胖鼠在土裡，低一點、悶一點）
   slide({ ch }) { const t = ctx.currentTime, dirt = ch === 'marmot'; noise(t, 0.42, dirt ? 520 : 1400, 0.9, 0.2, 'bandpass', dirt ? 260 : 700, 0.03); tone(t, 0.12, 150, 90, 0.08, 'triangle'); },
@@ -1012,7 +1043,7 @@ const SND = {
   },
 };
 const ECHO = { slam: 0.4, fork: 0.2, pillar: 0.4, hit: 0.25, explode: 0.5, erupt: 0.4, wall: 0.2, shatter: 0.5, super: 0.5, ko: 0.9, fight: 0.5, clash: 0.4, win: 0.3, lose: 0.3, voice: 0.15, entry: 0.4, round: 0.2, stage: 0.3, boss: 0.5, rage: 0.5, gong: 0.3, draw: 0.4 };
-const VERB = { slam: 0.5, fork: 0.35, super: 0.9, explode: 0.6, erupt: 0.4, whoosh: 0.35, cue: 0.5, hit: 0.3, voice: 0.12, ko: 0.6, entry: 0.5, round: 0.3, fight: 0.4, win: 0.5, lose: 0.6, stage: 0.4, boss: 0.5, rage: 0.5, gong: 0.3, draw: 0.5 };
+const VERB = { taunt: 0.35, slam: 0.5, fork: 0.35, super: 0.9, explode: 0.6, erupt: 0.4, whoosh: 0.35, cue: 0.5, hit: 0.3, voice: 0.12, ko: 0.6, entry: 0.5, round: 0.3, fight: 0.4, win: 0.5, lose: 0.6, stage: 0.4, boss: 0.5, rage: 0.5, gong: 0.3, draw: 0.5 };
 
 // play('hit', { big: 1 }, 偏左偏右)。舊的寫法 play('beep', 1) 也收
 export function play(name, arg = {}, pan = 0) {
@@ -1098,7 +1129,7 @@ export function sfxState(S, panOf = () => 0) {
   if (!prev || prev.f > S.f || prev.p.length !== S.p.length) {
     for (const f of S.p) if (!f.gone) BK.wantChar(f.ch);   // 場上的角色：每一招的音檔排進去合成（一隻大約 70 毫秒，分段做）
   }
-  if (!prev || prev.f > S.f || prev.p.length !== S.p.length) prev = { f: S.f, p: S.p.map((f) => ({ act: f.act, mv: f.mv, mp: f.mp, t: f.t })), pr: S.pr.filter((q) => !q.gr).map((q) => q.x) };
+  if (!prev || prev.f > S.f || prev.p.length !== S.p.length) prev = { f: S.f, p: S.p.map((f) => ({ act: f.act, mv: f.mv, mp: f.mp, t: f.t, tu: tauntOf(f) })), pr: S.pr.filter((q) => !q.gr).map((q) => q.x) };
   S.p.forEach((f, i) => {
     const o = prev.p[i], pan = panOf(f.x);
     if (f.act === 'atk' && (o.act !== 'atk' || o.mv !== f.mv)) {
@@ -1127,7 +1158,9 @@ export function sfxState(S, panOf = () => 0) {
     if (f.act === 'guard' && o.act !== 'guard' && o.act !== 'block') play('guard', {}, pan);
     const need = CHARS[f.ch].supers[0]?.m.mp || 400;
     if (S.ph === 'fight' && f.pad >= 0 && o.mp < need && f.mp >= need && f.mp - o.mp < 20) play('ready', {}, pan);
-    o.act = f.act; o.mv = f.mv; o.mp = f.mp; o.t = f.t;
+    const tu = tauntOf(f);                             // 站久了耍帥：招式寫的 mark 那一刻響（跟畫面的特效同一刻）
+    if (tu >= 0) (stanceOf(f.ch).mark || []).forEach((m, k) => { if (o.tu < m && tu >= m) play('taunt', { ch: f.ch, k }, pan); });
+    o.act = f.act; o.mv = f.mv; o.mp = f.mp; o.t = f.t; o.tu = tu;
   });
   const flying = S.pr.filter((q) => !q.gr);          // 地裂炸開、散掉有自己的聲音，不算泡泡破掉
   if (flying.length < prev.pr.length && S.ph === 'fight') play('pop', {}, panOf(prev.pr[0]));

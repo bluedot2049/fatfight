@@ -3,9 +3,10 @@
 // 畫面：每個畫面讀一次比賽狀態，擺好場上每隻角色（左右 x、前後 z、高度 y）、泡泡、浪、氣焰和斜斜往下看的鏡頭，事件（打中、擋住、超必殺…）變成特效。只讀不寫，回滾重算也不怕。
 
 import * as THREE from 'three';
-import { BUILD, recolor, aimTrunk } from './models.js';
+import { BUILD, recolor, aimTrunk, kunaiMesh, stanceProps, showProps } from './models.js';
+export { kunaiMesh };
 import { markOf, isAlt, footMark, placeMark, laneMark, placeLane } from './mark.js';
-import { poseOf, applyPose, ZERO } from './poses.js';
+import { poseOf, applyPose, ZERO, stanceOf, tauntOf } from './poses.js';
 import { FX, starSprite, bubbleMesh, beamMesh, shapeBeam, fireballMesh, ringMesh, soundMesh, VIOLET } from './fx.js';
 import { Stage } from './stage.js';
 import { SeaStage } from './sea.js';
@@ -65,6 +66,7 @@ function trunkAim(m, p) {
   return null;
 }
 const LZ = new THREE.Vector3(0, 0, 1), LDIR = new THREE.Vector3(), LTGT = new THREE.Vector3();
+const TKD = new THREE.Vector3(), PALM = new THREE.Vector3();   // 站姿：鼻子抬起來的方向、企鵝托火的位置
 
 export class View {
   constructor(canvas) {
@@ -169,10 +171,11 @@ export class View {
   // 修羅護法身的殘影不收：那支著色器只有它用，收了下一隻熊放大招要重編
   drop(f) {
     if (f.ghost) this.scene.remove(f.ghost.m.root, f.ghost.d.root);
-    for (const o of [f.model.root, f.shadow, f.beam, ...f.stars, f.mark?.arc, f.mark?.lab, f.lane?.m]) if (o) { this.scene.remove(o); release(o); }
+    for (const o of [f.model.root, f.shadow, f.beam, ...f.stars, f.mark?.arc, f.mark?.lab, f.lane?.m, f.palm]) if (o) { this.scene.remove(o); release(o); }
   }
   make(p, key, mk, alt) {
     const model = BUILD[p.ch]();
+    stanceProps(model, stanceOf(p.ch).base);          // 站姿帶的苦無、烏鴉（材質下面一起複製，打中一起閃白）
     if (p.mini && !CHARS[p.ch].npc) shade(model.root);
     else if (alt) recolor(model.root, p.ch);             // 同角色的第二隻：第二套色   // 拿可選角色當雜兵才壓成影子色；專門的雜兵（npc）照本來的顏色
     // 每隻自己一份材質（打中整隻閃白用；共用的話同色的別人也會跟著閃）
@@ -720,9 +723,11 @@ export class View {
         LTGT.y -= T.y0; LTGT.z -= T.z0;
         const len = Math.max(0.2, LTGT.length() - 0.05);
         aimTrunk(T, LDIR.copy(LTGT).normalize(), len, k);
-      } else aimTrunk(T, LZ, 0, 0);
+      } else if (v.pose.tk > 0.02) aimTrunk(T, TKD.set(v.pose.tkx * 0.4, 0.95, 0.3).normalize(), T.total * 0.85, v.pose.tk);   // 站姿：鼻子抬成 S
+      else aimTrunk(T, LZ, 0, 0);
     }
     this.elephantFx(S, p, v, m);
+    this.stanceFx(p, v);
     // 海獅鼻子上的球：頂出去之後到收招前不在鼻子上
     if (v.model.ball) v.model.ball.visible = !(m && m.proj && p.t >= m.proj.at);
   }
@@ -1018,6 +1023,39 @@ export class View {
       this.fx.trail(x - p.face * C.w * U * 1.4, (p.y + C.h * 0.4) * U, c, 0.4 + p.pv / P.max, z, 0.08);
     } else if (P.k === 'ember' && p.hp < p.mhp && v.fxT % Math.max(3, 22 - ((p.mhp - p.hp) * 20 / p.mhp | 0)) === 0) this.fx.embers(x, by(), z, 1, C.w * U * 2);
   }
+  // 站姿（poses.js STANCE）：企鵝托在鰭上的火；站久了耍帥，招式寫的 mark 那一刻放特效
+  stanceFx(p, v) {
+    const J = v.model.J, x = p.x * U, z = p.z * U, at = (j, a, b, c) => { v.model.root.updateMatrixWorld(true); return j.localToWorld(PALM.set(a, b, c)); };
+    const fl = v.pose.fl;
+    if (fl > 0.05 && v.model.root.visible) {
+      if (!v.palm) { v.palm = fireballMesh(); this.scene.add(v.palm); }
+      const w = at(J.aF, 0.02, -0.55, 0.12);
+      w.y += 0.12 + 0.06 * fl;
+      v.palm.position.copy(w);
+      v.palm.scale.setScalar((0.17 + 0.012 * Math.sin(this.clock * 13)) * fl);
+      v.palm.visible = true;
+      if (v.fxT % 3 === 0) this.fx.flame(w.x, w.y + 0.04, w.z, 0.13 * fl, 0, 0.55, 0.35);
+    } else if (v.palm) v.palm.visible = false;
+    const cw = v.model.props?.cw, was = cw?.visible;
+    showProps(v.model, v.pose, this.clock + p.i, !!p.ik);
+    if (cw && was !== undefined && was !== cw.visible && v.model.root.visible) {   // 烏鴉飛走、飛回來：掉幾根羽毛
+      const w = at(J.upper, -0.33, 0.3, 0.02);
+      for (let i = 0; i < 5; i++) this.fx.speck(w.x, w.y, '#2a2430', 1.4, w.z, 4, 1.2);
+    }
+    const u = tauntOf(p), u0 = v.tu ?? -1;
+    v.tu = u;
+    if (u < 0) return;
+    const C = CHARS[p.ch], col = C.pal?.[0] || C.color;
+    for (const k of stanceOf(p.ch).mark || []) {
+      if (!(u0 < k && u >= k)) continue;
+      if (p.ch === 'manatee') { const w = at(J.aF, 0.02, -0.42, 0.04); this.fx.motes(w.x, w.y, '#8fe0f0', 4, w.z, 0.35); for (let i = 0; i < 5; i++) this.fx.speck(w.x + (Math.random() - 0.5) * 0.3, w.y, '#bff4ff', 0.25, w.z, -1.4, 1.6); }
+      else if (p.ch === 'marmot') { const w = at(J.aF, 0, -0.3, 0.06); this.fx.bolts(w.x, w.y, C.zap || col, 2, 0.3, w.z, 0.08); this.fx.speck(w.x, w.y, '#fff3a0', 0.8, w.z, 3, 0.8); }
+      else if (p.ch === 'elephant') { this.fx.dust(x, 0, 5, '#7a6448', z); this.fx.wave(x, z, '#e8c9a0', 1.4, 0.35); this.shake = Math.max(this.shake, 0.04); }
+      else if (p.ch === 'penguin') { const w = PALM.copy(v.palm ? v.palm.position : at(J.aF, 0, -0.5, 0.1)); this.fx.glow(w.x, w.y, '#ff9a3a', 1.3, w.z, 0.25); for (let i = 0; i < 9; i++) this.fx.flame(w.x, w.y, w.z, 0.2, (Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 1.2, 0.4); }
+      else if (p.ch === 'dog') { const w = at(J.head, 0, 0.15, 0.2); this.fx.motes(w.x, w.y, '#fff3c0', 5, w.z, 0.5); }
+      else if (p.ch === 'bear') { const w = at(J.aF, 0, -0.32, 0.06); this.fx.glow(w.x, w.y, col, 0.9, w.z, 0.3); this.fx.motes(w.x, w.y, col, 5, w.z, 0.4); }
+    }
+  }
   // 臘腸狗：長長臘腸（前半身往前推、中間拉長；拉的時候轉成正側面，不然會往鏡頭伸）、耳旋風耳朵往外甩、鑽褲襠揚土、埋骨頭扒土
   dogFx(S, p, v, m) {
     const M = v.model, id = m && (m.pose || m.id);
@@ -1038,7 +1076,7 @@ export class View {
     }
     if (M.ears) {
       const out = id === 'earspin' ? 1.2 : id === 'tunnel' ? -0.5 : p.act === 'run' ? -0.35 : 0;
-      M.ears.forEach((e, i) => { e.rotation.z += ((i ? -1 : 1) * out - e.rotation.z) * 0.4; e.rotation.x += ((id === 'tunnel' || p.act === 'run' ? -0.8 : 0) - e.rotation.x) * 0.3; });
+      M.ears.forEach((e, i) => { e.rotation.z += ((i ? -1 : 1) * (out + v.pose.ear) - e.rotation.z) * 0.4; e.rotation.x += ((id === 'tunnel' || p.act === 'run' ? -0.8 : 0) - e.rotation.x) * 0.3; });
     }
     if (id === 'tunnel' && Math.abs(p.vx) > 20 && v.fxT % 2 === 0) this.fx.dust(p.x * U - p.face * 0.3, 0, 2, null, p.z * U);
     if (id === 'earspin' && v.fxT % 2 === 0) this.fx.trail(p.x * U, p.y * U + 0.7, '#fff3c0', 0.8, p.z * U, 0.1);
@@ -1245,14 +1283,6 @@ function shade(root) {
 }
 
 // 苦無（朝 +x，長約 0.33）：刀身、握柄、尾巴的環
-export function kunaiMesh() {
-  const g = new THREE.Group();
-  const k = kit(g);
-  k.cone(0.042, 0.2, '#5a5664', 0.1, 0, 0, { rz: -Math.PI / 2, sz: 0.35 });
-  k.box(0.11, 0.026, 0.026, '#2a2430', -0.05, 0, 0);
-  k.ball(0.03, '#2a2430', -0.13, 0, 0, { sx: 0.4 });
-  return merge({ root: g }).root;
-}
 // 一群烏鴉（朝 +x）：五隻，每隻身體、頭、嘴、兩片翅膀（view 拍）
 export function crowMesh() {
   const g = new THREE.Group(), C = '#1e1a24';
