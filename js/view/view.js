@@ -561,7 +561,9 @@ export class View {
       case 'fat': {
         const x = e.x * U, y = e.y * U, c = col(e.s);
         this.fx.shock(x, y, c, 1.6, z, 0.24); this.fx.shock(x, y, HOT, 0.9, z, 0.16);
-        if (this.fighters[e.s]) this.fighters[e.s].flash = Math.max(this.fighters[e.s].flash, 0.35);
+        const v = this.fighters[e.s];
+        if (v) { v.flash = Math.max(v.flash, 0.35); v.jig.x = -0.2; v.jig.v = -3; }   // 肥肉 Q 一下：壓得比被打還扁，再彈起來（軟Q彈簧）
+        if (e.a >= 0) { this.fx.motes(x, y, '#d8f6ff', 6, z, 0.8); this.shake = Math.max(this.shake, 0.05); }   // 把人彈回去：水花
         break;
       }
       case 'pas': {

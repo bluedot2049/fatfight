@@ -78,7 +78,7 @@ import { MAG_L, MAG_H } from './const.js';
 //         crow { every, far, v, y, w, h, dmg, fall, life }＝每 every 幀從最近的敵人背後 far 遠飛來一群烏鴉（穿過去，每人打一次；爛熊）
 //         zap { cd, dmg, hs, under }＝好了的時候普通技打中多 dmg 傷害、多 hs 幀硬直，進冷卻 cd 幀；鑽地中冷卻跑 under 倍（胖鼠）
 //         hide { cd }＝好了的時候挨的下一下不扣血（硬直、倒值照算；抓投吃不掉），破了之後 cd 幀沒挨打才長回來（冷卻中挨打重算；鼻象）
-//         fat { cd }＝好了的時候出招中被打不停招、血照扣，之後 cd 幀沒挨打才好（冷卻中挨打重算；海牛）
+//         fat { cd, push, stun, stop, ax, ay }＝好了的時候出招中被打不停招、血照扣，近身打的人被彈回去（地上滑 push、stun 幀不能動；空中照 ax ay 彈飛），之後 cd 幀沒挨打才好（冷卻中挨打重算；海牛）
 //         ember { max }＝回魔照扣掉的血加快，沒血時 max（百分比），取代大家共用的「剩三分之一血回得快」（企鵝）
 //         zoom { per, max, drop }＝打中一下（被擋不算）跑速多 per ‰、最多 max，每 drop 幀掉 1（臘腸狗）
 //   hits 的 who 'air'＝只打空中的（會飛的浮著也算）、'gnd'＝只打地上的；同一招上下分開算（鼻象號角：上面打下來、腳下站不穩）

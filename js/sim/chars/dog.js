@@ -5,8 +5,8 @@
 import { hit, mv, multi, slide } from '../moves.js';
 
 const N = {
-  A1: mv('A1', '咬', 15, { pose: 'bite', cancel: 1, hits: [hit([4, 6], [80, 250, 590, 800], 'L', { dmg: 38 })] }),
-  A2: mv('A2', '頭頂', 16, { pose: 'sA', cancel: 1, hits: [hit([5, 7], [80, 300, 570, 850], 'L', { dmg: 38 })] }),
+  A1: mv('A1', '咬', 15, { pose: 'bite', cancel: 1, hits: [hit([4, 6], [80, 250, 590, 800], 'L', { dmg: 40 })] }),
+  A2: mv('A2', '頭頂', 16, { pose: 'sA', cancel: 1, hits: [hit([5, 7], [80, 300, 570, 850], 'L', { dmg: 40 })] }),
   A3: mv('A3', '甩頭咬', 28, { pose: 'biteH', cancel: 1, hits: [hit([8, 11], [100, 200, 800, 900], 'H', { dmg: 66, kd: 1, dvx: 20, dvy: 58 })] }),
   crA: mv('crA', '低咬', 15, { pose: 'bite', cr: 1, cancel: 1, next: 'crB', hits: [hit([4, 6], [80, 0, 620, 300], 'L', { dmg: 32 })] }),
   crB: mv('crB', '蹲咬', 14, { pose: 'bite', cr: 1, cancel: 1, next: 'crD', vx: [[0, 6], [4, 0]], hits: [hit([3, 5], [80, 150, 580, 600], 'L', { dmg: 28 })] }),
@@ -26,7 +26,7 @@ const SP = [
   // 每道不痛、不打倒、倒值 16：貼臉吠三道疊在一起一次中三下＝直接頭暈（三拳接聲波打暈，再接衝咬、長長臘腸）；遠的只中一道，吠三聲才暈。約 5.5 公尺
   { id: 'bark', name: '汪汪聲波', yomi: 'wan wan', tai: 'ong1-ong1 siann1-pho1', d: 'f', btn: 'A', note: '三道散射貫穿。近距離全中頭暈。追加攻再發',
     m: mv('bark', '汪汪聲波', 30, { kind: 'sp', mp: 120, pose: 'bark', mash: { at: 20, to: 6, n: 2, mp: 50 },
-      proj: { at: 8, x: 450, y: 650, vx: 70, w: 160, h: 300, dmg: 22, fall: 16, life: 48, pierce: 1, fan: [[1000, 0], [940, 340], [940, -340]] } }) },
+      proj: { at: 8, x: 450, y: 650, vx: 70, w: 160, h: 300, dmg: 26, fall: 16, life: 48, pierce: 1, fan: [[1000, 0], [940, 340], [940, -340]] } }) },
   // 鑽褲襠：壓低身子衝過去（框很矮，高的攻擊打不到；穿過人），鑽過的人絆一下，鑽過去回頭咬（從背後咬，擋不住）
   { id: 'tunnel', name: '鑽褲襠', yomi: 'kuguri', tai: 'tsng3-khoo3-tong1', d: 'f', btn: 'J', note: '穿過對手，背後攻擊',
     m: mv('tunnel', '鑽褲襠', 42, { kind: 'sp', mp: 150, pose: 'tunnel', thru: 1, hurt: [-330, 0, 330, 450], vx: [[0, 0], [4, 62], [20, 0]], flip: 23,
@@ -50,7 +50,7 @@ const SU = [
   { id: 'longdog', name: '長長臘腸', yomi: 'naga naga nagai', tai: 'tng5-tng5 lah8-tshiang5', d: 'u', btn: 'J', note: '伸長連咬。伸長中全身有受擊判定',
     m: mv('longdog', '長長臘腸', 80, { kind: 'su', mp: 400, flash: 1, inv: [0, 14],
       sweep: { on: [14, 30], to: 5000, near: 5000, low: 900, head: 700, hurt: 1, back: [58, 72] },
-      hits: multi(16, 6, 7, BITE, 32, 90, { zr: 450 }).map((h) => ({ ...h, on: [h.on[0], h.on[0] + 5] })) }) },
+      hits: multi(16, 6, 7, BITE, 35, 100, { zr: 450 }).map((h) => ({ ...h, on: [h.on[0], h.on[0] + 5] })) }) },
 ];
 
 export default {

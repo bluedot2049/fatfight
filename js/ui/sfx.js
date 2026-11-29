@@ -892,6 +892,11 @@ const SND = {
     if (big) { tone(t, 0.16, 420, 380, 0.22, 'triangle'); tone(t, 0.14, 633, 600, 0.12, 'triangle'); noise(t, 0.1, 1200, 1, 0.3); }
   },
   // 破防：玻璃碎掉
+  blub({ a }) {                                                     // 肥肉 Q 彈：低的往上滑一下再落回來，彈開人的多一聲水
+    const t = ctx.currentTime;
+    tone(t, 0.09, 95, 210, 0.5, 'sine', 0.004); tone(t + 0.08, 0.16, 210, 120, 0.35, 'sine', 0.004);
+    if (a >= 0) { bloops(t + 0.05, 3, 340, 0.5); noise(t + 0.03, 0.18, 1100, 1, 0.12, 'bandpass', 500); }
+  },
   shatter() {
     const t = ctx.currentTime;
     noise(t, 0.3, 5200, 0.6, 0.55, 'highpass'); tone(t, 0.2, 240, 60, 0.5);
@@ -1160,7 +1165,7 @@ export function sfxEvent(e, pan = 0, S = null) {
     case 'peelboom': play('peelboom', e, pan); break;
     case 'zap': play('fork', { ...e, ch, id: 'zap' }, pan); break;   // 被動：胖鼠追加的雷（KIT 的 fork 表）
     case 'hide': play('shatter', e, pan); break;                     // 鼻象象皮破掉
-    case 'fat': play('block', { ...e, big: 1 }, pan); break;         // 海牛肥肉頂住一下
+    case 'fat': play('block', { ...e, big: 1 }, pan); play('blub', e, pan); break;   // 海牛肥肉頂住一下，Q 彈一聲
     case 'tlight': play('fuse', e, pan); break;
     case 'tfire': play('cannon', e, pan); break;
     case 'trap': if (e.ph === 1) play('tide'); break;

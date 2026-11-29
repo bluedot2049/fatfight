@@ -31,11 +31,11 @@ const flame = (t, o) => hit([t, t + 2], SUSA, 'S', { dmg: 45, fall: 0, hs: 22, s
 const SP = [
   { id: 'kunai', name: '苦無發射', yomi: 'kunai hassha', tai: 'khoo2-bu5 huat4-sia7', d: 'f', btn: 'A', note: '周圍一圈射出苦無，軌跡不規則。收招慢',
     m: mv('kunai', '苦無發射', 40, { kind: 'sp', mp: 150, pose: 'kunai',
-      proj: { at: 9, x: 150, y: 760, vx: 52, w: 70, h: 40, dmg: 28, fall: 22, life: 36, fan: FAN, curl: 1, look: 'kunai' } }) },
+      proj: { at: 9, x: 150, y: 760, vx: 52, w: 70, h: 40, dmg: 34, fall: 22, life: 36, fan: FAN, curl: 1, look: 'kunai' } }) },
   // 幻術：前面一整排的人腳下發動，從背後打（擋不住）、打中就頭暈；打在腳邊，跳起來的打不到
   { id: 'genjutsu', name: '幻術', yomi: 'genjutsu', tai: 'huan7-sut8', d: 'f', btn: 'J', note: '前方一排腳下發動。背後攻擊，打中頭暈。可跳過',
     m: mv('genjutsu', '幻術', 46, { kind: 'sp', mp: 150, pose: 'genjutsu',
-      hits: [hit([13, 16], [350, 0, 4700, 350], 'S', { dmg: 40, fall: 0, rear: 1, daze: 1, zr: 220, hs: 30, stop: 8, bdef: 0 })] }) },
+      hits: [hit([13, 16], [350, 0, 4700, 350], 'S', { dmg: 50, fall: 0, rear: 1, daze: 1, zr: 220, hs: 30, stop: 8, bdef: 0 })] }) },
   // 踹：起手慢，踹到的人飛超遠（飛出去撞到人一起倒、撞牆彈回來）
   // 使用者 2026-11-27 嫌難中：起手照舊慢，但起手霸體（輕拳打不斷）、出腳往對手那條線拉（mag，往前靠 vx 自己衝）、判定 4→8 幀、前後 500→650
   { id: 'kick', name: '天罰蹴', yomi: 'keri', tai: 'Thinn-hua̍t-tshiok', d: 'd', btn: 'A', note: '起手慢、輕拳打不斷。踹飛超遠，飛出去會撞倒人',
@@ -64,9 +64,9 @@ export default {
   say: { in: ['烏鴉落處皆幻影', 'oo1-a1-lok8-tshu3 kai1-huan7-ing2'], win: ['汝所看著的，攏是幻術', 'li2-soo2-khuann3-tioh8-e5 long2-si7-huan7-sut8'], lose: ['這嘛是……幻術……', 'tse1-ma7-si7 huan7-sut8'], laugh: 'hennh4 hah4-hah4-hah4' },
   w: 320, h: 1350, hc: 900,
   walkX: 18, walkZ: 12, run: 48, runZ: 10, jumpV: 150, jumpX: 19, jumpZ: 12, dashV: 102, dashX: 60,
-  frail: 110,                 // 弱點：挨打多扣一成（投稿表「得癌症，防禦力很弱」）
-  // 被動：每 10 秒從最近的敵人背後飛來一群烏鴉，穿過去（不痛，打斷人）
-  pas: { k: 'crow', name: '烏鴉', ico: '鴉', note: '每 10 秒烏鴉從對手背後飛來亂', every: 600, far: 2400, v: 64, y: 1000, w: 260, h: 220, dmg: 12, fall: 20, life: 80 },
+  frail: 106,                 // 弱點：挨打多扣（2026-11-29 平衡 110→106；同級互打四成）（投稿表「得癌症，防禦力很弱」）
+  // 被動：每 8 秒（2026-11-29 平衡，原本 10 秒）從最近的敵人背後飛來一群烏鴉，穿過去（不痛，打斷人）
+  pas: { k: 'crow', name: '烏鴉', ico: '鴉', note: '每 8 秒烏鴉從對手背後飛來亂', every: 480, far: 2400, v: 64, y: 1000, w: 260, h: 220, dmg: 12, fall: 20, life: 80 },
   ai: { style: 'zone', esc: 'fireball' },   // 電腦的打法：遠攻（ai.js STYLE）；被貼上用 fireball 頂開
   normals: N, specials: SP, supers: SU,
 };

@@ -192,9 +192,16 @@ function applyHit(S, a, d, h, kind, fromX, isProj, m = null) {
   if (PD && PD.k === 'fat' && !d.pv && d.act === 'atk' && d.hp > h.dmg) {
     d.hp -= h.dmg; d.lh = a.i; d.lhT = S.f; d.lhN = d.H.n;
     d.pv = PD.cd; d.stop = 2;
-    if (!isProj) { a.stop = h.stop; a.con = 1; }
+    // 打在肥肉上被彈回去（近身的才彈；飛行道具、自己踩的不算）：出手那招斷掉、往後滑一段、短暫不能動，海牛手上那招接著打
+    const bnc = !isProj && a !== d && a.hp > 0;
+    if (bnc) {
+      const away = a.x > d.x ? 1 : a.x < d.x ? -1 : -d.face;
+      a.mv = ''; a.hitList = []; a.con = 0; a.hang = 0; a.chg = 0; a.stop = PD.stop;
+      if (a.air) launch(a, away, PD.ax, PD.ay, null);
+      else { setAct(a, 'hit'); a.stun = PD.stun; a.slide = PD.push; a.sdir = away; a.vx = a.vz = 0; }
+    }
     S.ev.push({ k: 'hit', s: a.i, d: d.i, x: ex, y: ey, z: ez, big: 0, dmg: h.dmg, combo: 1, kind, stop: h.stop, armor: 1 });
-    S.ev.push({ k: 'fat', s: d.i, x: ex, y: ey, z: ez });
+    S.ev.push({ k: 'fat', s: d.i, a: bnc ? a.i : -1, x: ex, y: ey, z: ez });
     cardHit(S, a, d, h, m, isProj, first, hp0);
     return;
   }

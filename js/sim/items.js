@@ -55,7 +55,7 @@ export const ITEMS = {
     thr: { vx: 84, vy: 12, g: 3, dmg: 30, fall: 30, kd: 0, dvx: 18, dvy: 40, stop: 5 } },
   // ---- 鼻象拔的石頭（招式的 hurl：拔起來直接丟，落地會滾；留在地上誰都撿得起來，鼻象隔得遠也撿得到、舉得快；擋得住飛行道具）----
   erock: { name: '岩塊', cat: 'heavy', w: 320, h: 760, roll: 1, wall: 3,
-    thr: { vx: 60, vy: 42, g: 7, dmg: 90, fall: 80, kd: 1, dvx: 36, dvy: 70, stop: 10 } },
+    thr: { vx: 60, vy: 42, g: 7, dmg: 75, fall: 80, kd: 1, dvx: 36, dvy: 70, stop: 10 } },   // 2026-11-29 平衡 90→75（鼻象同級互打六成二）
 };
 
 // 對戰從天上掉什麼（照順序輪，表裡重複的出得多）

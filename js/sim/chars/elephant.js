@@ -74,12 +74,12 @@ export default {
   extra: {
     trunkT: mv('trunkT', '象鼻拉', 36, { kind: 'sys', pose: 'trunkT', grip: { at: 16, dmg: 110, vx: 30, vy: 92, back: 1, reel: 140, sw: { to: 'trunkS', mp: 50 } } }),
     // 掄人：捲著的人當棍子繞兩圈，周圍一圈的人都被他的身體打倒，最後往面向那邊丟出去（按著左右就往那邊；飛出去撞到人一起倒）
-    trunkS: mv('trunkS', '掄人', 44, { kind: 'sys', pose: 'trunkS', grip: { at: 32, dmg: 110, vx: 50, vy: 60, orbit: 1 },   // 2026-11-26 130→110、周圍 60→50（鼻子甩收招變快、加了大掄之後偏強）
+    trunkS: mv('trunkS', '掄人', 44, { kind: 'sys', pose: 'trunkS', grip: { at: 32, dmg: 95, vx: 50, vy: 60, orbit: 1 },   // 2026-11-26 130→110、周圍 60→50（鼻子甩收招變快、加了大掄之後偏強）
       hits: [hit([4, 30], [-1400, 0, 1400, 1400], 'S', { dmg: 50, kd: 1, dvx: 30, dvy: 70, zr: 1100, stop: 8 })] }),
     // 象王風車捲到：抓到的人平均分在圈上舉過頭掄三圈（一圈正常、兩圈加倍；旁邊靠近的人被掄到打倒），掄完停在頭頂上一下，
     // at 幀踩地、全部往四周甩飛（2026-11-26 使用者：跟掄人分開，四周甩飛、比爛熊踹近一點：飛約 4 公尺，踹約 6 公尺），腳邊一圈震波
     kingT: mv('kingT', '象王風車', 62, { kind: 'sys', pose: 'kingT', inv: [0, 62], quake: [40],
-      grip: { at: 40, dmg: 190, vx: 95, vy: 60, orbit: 1, fan: 1, lift: 900, top: 1200, pace: [[2, 8], [1, 16]] },
+      grip: { at: 40, dmg: 175, vx: 95, vy: 60, orbit: 1, fan: 1, lift: 900, top: 1200, pace: [[2, 8], [1, 16]] },
       hits: [hit([4, 31], [-1500, 0, 1500, 1400], 'S', { dmg: 50, kd: 1, dvx: 30, dvy: 70, zr: 1100, stop: 8 }),
         hit([40, 43], [-1500, 0, 1500, 320], 'S', { dmg: 60, kd: 1, dvx: 16, dvy: 70, zr: 1000 })] }),
     iLift: mv('iLift', '舉起來', 10, { kind: 'sys', pose: 'pick', it: { do: 'pick', at: 5 } }),   // 舉重物比別人快（18→10）
