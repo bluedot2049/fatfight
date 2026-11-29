@@ -613,31 +613,46 @@ export function kunaiMesh() {
   return merge({ root: g }).root;
 }
 // 站姿帶的小東西（poses.js STANCE 的 kn cw）：爛熊近手反握的苦無、近肩上停的一隻烏鴉。建模型時掛上去，showProps 照姿勢開關
+// 位置是照爛熊站姿（aN -0.3、aNz 0.5、前傾 0.18）量的：刀身從拳頭後下方出來、往後往下往外，不碰肚子和腿；烏鴉站在近手臂頂上那塊肩膀
 export function stanceProps(model, base) {
   const P = {};
   if (base.kn) {
     P.kn = kunaiMesh();
-    P.kn.position.set(-0.02, -0.31, 0.05);
-    P.kn.rotation.set(0.35, Math.PI / 2, 0);        // 反握：刀尖往後、貼著手臂
-    P.kn.scale.setScalar(1.5);
+    // 反握：柄握在拳頭裡、環從拇指那邊（往上）藏進手裡，刀身從小指那邊出來朝後。方向寫在手臂座標（站姿時≈身體往後、往下 12 度、往外 15 度）
+    const X = new THREE.Vector3(0.012, -0.668, -0.744).normalize();                    // 刀尖方向
+    const Z = new THREE.Vector3(-0.909, -0.416, 0.025); Z.addScaledVector(X, -Z.dot(X)).normalize();   // 刀面朝外（鏡頭那邊看得到扁的那面）
+    P.kn.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, new THREE.Vector3().crossVectors(Z, X), Z));
+    P.kn.position.set(-0.02, -0.31, 0.02).addScaledVector(X, 0.05);                    // 刀身根在拳頭表面
+    P.kn.scale.setScalar(1.35);
     model.J.aN.add(P.kn);
   }
   if (base.cw) {
-    const C = '#1e1a24', g = new THREE.Group(), k = kit(g);
-    k.ball(0.07, C, 0, 0, 0, { sx: 0.85, sy: 0.9, sz: 1.5 });                       // 身體（朝 +z）
-    k.ball(0.05, C, 0, 0.075, 0.08);                                                   // 頭
-    k.cone(0.02, 0.075, '#4a4452', 0, 0.07, 0.15, { rx: Math.PI / 2, line: false });   // 嘴
-    k.ball(0.06, C, 0, -0.01, -0.12, { sx: 0.5, sy: 0.25, sz: 1.3, rx: 0.4 });       // 尾巴
-    g.position.set(-0.33, 0.3, 0.02);
-    g.scale.setScalar(1.25);
-    g.rotation.y = 0.55;                              // 側面朝對手（從鏡頭看得到嘴和尾巴的輪廓）
+    const C = '#1e1a24', W = '#2e2838', LEG = '#4a4452';
+    const g = new THREE.Group(), b = new THREE.Group(), h = new THREE.Group();
+    g.add(b); b.add(h);
+    b.rotation.x = -0.3;                                                                  // 停著：胸挺起來、尾巴往下
+    const k = kit(b);
+    k.ball(0.07, C, 0, 0.07, 0, { sx: 0.85, sy: 0.9, sz: 1.45 });                      // 身體（朝 +z）
+    for (const s of [-1, 1]) {
+      k.ball(0.055, W, s * 0.05, 0.08, -0.02, { sx: 0.35, sy: 0.8, sz: 1.55, rx: 0.15 });   // 收起來的翅膀
+      k.caps(0.01, 0.03, LEG, s * 0.025, 0.02, 0.02, { line: false });                     // 腳（只露一點，踩在肩上）
+    }
+    k.ball(0.06, C, 0, 0.055, -0.13, { sx: 0.5, sy: 0.25, sz: 1.3, rx: 0.5 });          // 尾巴
+    h.position.set(0, 0.14, 0.075);                                                       // 頸
+    const kh = kit(h);
+    kh.ball(0.05, C, 0, 0, 0);                                                            // 頭
+    kh.cone(0.02, 0.075, LEG, 0, -0.005, 0.07, { rx: Math.PI / 2, line: false });         // 嘴
+    g.position.set(-0.4, 0.035, 0.04);                                                    // 腳踩在近手臂頂上（肩膀），身體貼著上身的外側
+    g.scale.setScalar(1.1);
+    g.rotation.y = -0.2;                                                                  // 朝對手、側面給鏡頭
     P.cw = g;
+    P.cwHead = h;
     model.J.upper.add(g);
   }
   model.props = P;
   return P;
 }
-// 照這幀的姿勢開關（出招、被打的時候收起來）；烏鴉偶爾歪頭
+// 照這幀的姿勢開關（出招、被打的時候收起來）；烏鴉偶爾轉頭看鏡頭、歪頭
 export function showProps(model, pose, clock, hold = false) {
   const P = model.props;
   if (!P) return;
@@ -645,7 +660,7 @@ export function showProps(model, pose, clock, hold = false) {
   if (P.cw) {
     P.cw.visible = pose.cw > 0.4;
     const k = Math.sin(clock * 1.3) > 0.7 ? 1 : 0;
-    P.cw.rotation.set(0.1 * Math.sin(clock * 9) * k, 0.55 - 0.6 * k, 0);   // 偶爾轉頭看鏡頭
+    P.cwHead.rotation.set(0, -0.9 * k, 0.25 * Math.sin(clock * 9) * k);
   }
 }
 
