@@ -776,8 +776,19 @@ function react(S, f, A, L, K, tw, aw, sx) {
       if (v < L.aa + (L.guard >> 1)) { A.gt = 24; return BD | (f.face !== sx ? tw : 0); }
     }
   }
-  // 飛過來的泡泡：擋、往旁邊閃（換前後）、跳過去
+  // 飛過來的泡泡：擋、往旁邊閃（換前後）、跳過去；地上的香蕉皮（含自己的）：快踩到就跳過或換前後
   for (const q of S.pr) {
+    if (q.pl === 2) {
+      if (q.id === A.seenP || Math.abs(f.z - q.z) > 380) continue;
+      const dx = q.x - f.x;
+      if (Math.abs(dx) > 780 || (f.vx && dx * f.vx <= 0)) continue;
+      A.seenP = q.id;
+      if (rnd(A) < L.dodge * 3) {
+        if (rnd(A) < 150) { const td = dx >= 0 ? RIGHT : LEFT; A.q = [td, td, td]; return BJ | td; }
+        const zd = f.z > 0 ? UP : DOWN; A.q = Array(14).fill(zd); return zd;
+      }
+      continue;
+    }
     if (q.team === f.team || q.id === A.seenP) continue;
     if (q.wt) {                                                // 腳下在亮（火焰爆擊）：往前後走開
       if (Math.abs(f.x - q.x) > 700 || Math.abs(q.z - f.z) > Z_REACH + 100) continue;
@@ -827,7 +838,14 @@ function plan(S, f, A, L, K, R, o, rx, adz) {
   // 火球拋物線：落點附近才丟；火焰爆擊打在腳下：遠一點、前後不用對齊
   for (const s of K.far) {
     const P = s.m.proj, r = R[s.m.id];
-    if (f.mp < s.m.mp || S.pr.some((q) => q.o === f.i && q.mv === s.m.id)) continue;
+    if (f.mp < s.m.mp) continue;
+    if (P.peel) {
+      if (S.pr.filter((q) => q.o === f.i && q.pl && q.life > 0).length >= P.peel.max) continue;
+      const rushing = o.act === 'run' || (o.act === 'atk' && Math.abs(o.vx) > 20);
+      if (adz < 420 && rx > 650 && rx < 2800) add(shy(A, L, PS, sc(rushing ? L.sp : L.sp >> 1, W.far)), s);
+      continue;
+    }
+    if (S.pr.some((q) => q.o === f.i && q.mv === s.m.id)) continue;
     const ok = P.aim ? rx > 1500 && rx < r.far : P.lob ? adz < 300 && rx > r.far - 1400 && rx < r.far + 200
       : P.fan && P.pierce ? adz < 600 && rx < r.far - 300                       // 散射穿人的（黃狗聲波）：前後差一點也中、貼臉吠最好
       : adz < (P.gr ? 700 : 200) && rx > 1200 && (!P.gr || rx < r.far - 300);

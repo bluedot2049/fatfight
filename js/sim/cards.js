@@ -94,6 +94,8 @@ export const CARDS = [
     mv: (m) => ({ ...proj(m, { fan: FAN5 }), mash: { ...m.mash, n: m.mash.n + 1 } }) },
   { id: 'b_crow', ch: 'bear', name: '鴉王', ico: '王', rare: 2, max: 1, note: '烏鴉 6 秒來一次，比較痛',
     chr: (C) => ({ ...C, pas: { ...C.pas, every: 360, dmg: 20 } }) },
+  { id: 'g_banana', ch: 'gorilla', name: '滿地星蕉', ico: '蕉', rare: 2, max: 1, note: '香蕉皮一次丟兩個、最多五個，範圍大三成', ids: ['banana'],
+    mv: (m) => proj(m, { fan: [[1000, 0], [820, 380]], peel: { ...m.proj.peel, max: 5, r: pc(m.proj.peel.r, 130), zr: pc(m.proj.peel.zr, 130) } }) },
 
   // ---- 六 合體（傳說：兩張都有才出現） ----
   { id: 'barrage', name: '彈幕', ico: '幕', rare: 3, max: 1, need: ['pierce', 'spread'], note: '飛行道具七發、痛兩成、飛更遠', on: 'shot',

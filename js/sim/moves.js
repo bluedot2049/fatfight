@@ -87,6 +87,14 @@ import { MAG_L, MAG_H } from './const.js';
 //         停完都沒按換 def。不管前面有沒有打到人都接得出來。追加的招寫在角色表的 extra
 //   sub 1＝接在別招後面的追加段（startMove 不送 sp 事件：不再念招式名稱、不再放必殺起手的特效）
 //   hits 的 slam 1＝打下去的人落地那一下送 slam 事件（畫面地上炸一圈、聲音轟）；fx＝打中的特效樣式（畫面用，sim 不看：'flat' 平打、'down' 往下砸、'up' 往上）
+//   劉猩（2026-11-29）：
+//   proj 的 peel { max, arm, r, zr, slipV, slipMax, slipVy, dmg }＝香蕉皮陷阱：拋出去落地留在地上（每人最多 max 個，再丟最舊的消失）；
+//         arm 幀後生效，任何人（含自己）踩到都會順著移動方向滑倒摔出去（站著踩 slipV、跑過來的照自己的速度、最多 slipMax；d.jug 歸零，方便接招）
+//   peelAct { at, mode, r, zr, vx, vy }＝at 幀跟場上地上的香蕉皮連動：blast 身前 r 內高速往前轟飛、bounce 周圍 r 內震起往前彈、scatter 全場往外震飛；
+//         zr＝前後多遠的算；飛出去的香蕉皮算轟的人的（撞到他的敵人直接滑倒）
+//   thenLand＝跳起來的招式（流星墜、天外流星墜）落地那一幀直接接這招（寫在 extra）
+//   drop { at, r, vy }＝跳到空中 at 幀鎖定 r 內最近的敵人（沒人就往前方），以 vy 往下、左右前後的速度照落地幀數分好，斜斜衝到他身上（天外流星墜）
+//   被動 fury { max, hit, hurt, slip, self, dmg, arm }＝挨打、命中、敵人／自己踩香蕉積怒，滿時下發必殺痛 dmg% 且前 arm 幀霸體（劉猩）
 //   武器（items.js）：
 //   wpn 1＝打中會磨損手上的武器；edge 1＝打擊框的左右從身體邊緣量（chars/index.js 照角色的 w 往前推，胖的瘦的拿同一把一樣長）
 
@@ -117,7 +125,10 @@ function tune(m) {
     if (p.dvx) p.dvx = LAUNCH_X(p.dvx);
     if (p.boom) p.boom = { ...p.boom, w: p.boom.w + BOX_P, h: p.boom.h + BOX_P, t: T(p.boom.t), rec: T(p.boom.rec || 0), ...(p.boom.dvx ? { dvx: LAUNCH_X(p.boom.dvx) } : {}) };
     if (p.aim) p.aim = { ...p.aim, wait: T(p.aim.wait) };
+    if (p.peel) p.peel = { ...p.peel, arm: T(p.peel.arm), slipV: LAUNCH_X(p.peel.slipV), slipMax: LAUNCH_X(p.peel.slipMax) };
   }
+  if (m.peelAct) m.peelAct = { ...m.peelAct, at: T(m.peelAct.at), vx: PROJ_V(m.peelAct.vx), zr: m.peelAct.zr + BOX_Z };
+  if (m.drop) m.drop = { ...m.drop, at: T(m.drop.at) };
   if (m.keep) m.keep = { ...m.keep, at: T(m.keep.at), to: T(m.keep.to) };
   if (m.aim) m.aim = [ZM(m.aim[0]), m.aim[1]];
   if (m.hang) m.hang = T(m.hang);

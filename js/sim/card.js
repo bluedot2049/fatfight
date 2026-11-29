@@ -48,7 +48,7 @@ function tagsOf(m, slot, top, own) {
   T.su = m.kind === 'su';
   T.spTop = top && T.sp;
   T.proj = !!m.proj;
-  T.shot = T.proj && !m.proj.gr && !m.proj.aim;
+  T.shot = T.proj && !m.proj.gr && !m.proj.aim && !m.proj.peel;
   T.kd = m.kind !== 'sys' && (m.hits.some((h) => h.kd) || !!(m.proj && m.proj.kd));
   return T;
 }

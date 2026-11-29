@@ -29,6 +29,9 @@ export const VOICE = {
   bear: { el: 'ninja', size: 1.1, mv: {
     A1: 'paw', A2: 'paw', A3: 'paw', crA: 'kick', crB: 'paw', crD: 'kick', CD: 'belly', runA: 'head', runS: 'belly', jA: 'paw', dashA: 'belly', gA: 'paw', toss: 'body',
     kunai: 'blade', genjutsu: 'illusion', kick: 'kick', fireball: 'blaze', susanoo: 'spirit' } },
+  gorilla: { el: 'star', size: 1.32, mv: {
+    A1: 'paw', A2: 'paw', A3: 'body', crA: 'paw', crB: 'paw', crD: 'paw', CD: 'body', runA: 'body', runS: 'belly', jA: 'paw', dashA: 'body', gA: 'paw', toss: 'body',
+    banana: 'starfist', meteor: 'meteor', meteorS: 'meteor', starpunch: 'starfist', starup: 'starfist', skyfall: 'meteor', skyfallS: 'meteor' } },
 };
 const VARS = { core: 4, hit: 3, sw: 2 };   // 變體數：打中的底四個、每招的材質三個、揮空兩個（另外放的時候音高再雜湊偏一點）
 
@@ -169,6 +172,10 @@ const ELH = {
     noise(o, r, { t: 0.002, dur: 0.025, f0: 3200, q: 1.3, g: 0.2 });
     if (h >= 2) modal(o, r, { t: 0.01, f: 2600, mat: 'steel', hard: 0.9, damp: 2.5, g: 0.06 });
   },
+  star(o, r, h) {            // 劉猩（星）：厚重拳風＋清亮星鳴
+    tone(o, r, { dur: 0.12 + h * 0.05, f0: 95, f1: 42, tau: 0.04, g: 0.32 });
+    if (h >= 1) modal(o, r, { t: 0.008, f: 1180 * (0.95 + r() * 0.1), mat: 'glass', hard: 0.7, damp: 2.0, g: 0.08 + h * 0.03 });
+  },
 };
 
 // ---------- 必殺、超必殺打中的材質（h 1 必殺 2 超必殺） ----------
@@ -198,6 +205,8 @@ const SP = {
   illusion(o, r, h) { modal(o, r, { f: 1320, mat: 'glass', hard: 0.6, damp: 1.4, beat: 0.007, g: 0.15 }); noise(o, r, { dur: 0.2, f0: 2600, f1: 900, q: 0.9, a: 0.01, g: 0.25 }); },
   kick(o, r, h) { PART.kick(o, r, 2, 1.1); ELH.ninja(o, r, 2); },
   spirit(o, r, h) { PART.body(o, r, 2, 1.3); modal(o, r, { f: 660, mat: 'glass', hard: 0.5, damp: 1.2, beat: 0.01, g: 0.12 }); tone(o, r, { dur: 0.3, f0: 55, f1: 36, tau: 0.1, g: 0.4 }); },
+  starfist(o, r, h) { PART.paw(o, r, 2, 1.32); ELH.star(o, r, 2); tone(o, r, { dur: 0.2, f0: 110, f1: 36, tau: 0.05, g: 0.55 }); },
+  meteor(o, r, h) { SP.quake(o, r, h); ELH.star(o, r, 2); grains(o, r, { t: 0.006, dur: 0.18, n: 16, f: 1600, q: 1.7, glen: 0.004, g: 0.32 }); },
 };
 
 // ---------- 揮空：部位的風聲（crest 秒後最大），元素再一層 ----------
@@ -231,6 +240,9 @@ function swing(o, r, part, el, crest, h, s, air) {
   } else if (el === 'ninja') {                          // 衣服甩一下「啪」
     noise(o, r, { t: e * 0.9, dur: 0.02, f0: 3000, q: 1.4, g: 0.14 });
     if (h >= 2) modal(o, r, { t: e, f: 3100, mat: 'steel', hard: 0.9, damp: 2.5, g: 0.04 });
+  } else if (el === 'star') {                           // 重臂帶起的低風壓＋星芒
+    noise(o, r, { t: 0, dur: e + 0.14, f0: 240, mode: 'lp', a: e * 0.85, pow: 2, g: 0.24 + h * 0.08 });
+    if (h >= 1) modal(o, r, { t: e, f: 1480, mat: 'glass', hard: 0.6, damp: 2.4, g: 0.03 });
   }
   if (air) noise(o, r, { t: 0, dur: e + 0.08, f0: 900, f1: 1400, q: 0.6, a: e, pow: 1.5, g: 0.08 });   // 空中：多一點風
   return finish(o, { drive: 1.1, peak: 0.38 + h * 0.08, lowcut: 60 });

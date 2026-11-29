@@ -76,6 +76,14 @@ export const DEMOS = {
     { id: 'fireball', name: '豪火之術', kind: 'sp', ...antiAir(1900, 0) },
     { id: 'susanoo', name: '修羅護法身', kind: 'su', d: 3000, in: cmd(UP, BJ), foe: 'guard', len: 140 },
   ],
+  gorilla: [
+    ...normals({ cw: 7, combo: 850, crouch: 750, cd: 950, run: 2600, runN: 5, jump: 1650, jumpN: 14, dash: 3300, dashN: 4 }),
+    { id: 'banana', name: '星蕉陷阱', kind: 'sp', d: 2100, in: cmd(RIGHT, BA), foe: [...W(8), LEFT, 0, LEFT, ...H(LEFT, 36)], len: 95 },
+    { id: 'meteor', name: '流星墜', kind: 'sp', d: 2600, in: cmd(RIGHT, BJ), len: 95 },
+    { id: 'starpunch', name: '破星重拳', kind: 'sp', d: 1900, in: [...cmd(DOWN, BA), ...H(BA, 20)], len: 100 },
+    { id: 'starup', name: '昇星拳', kind: 'sp', ...antiAir() },
+    { id: 'skyfall', name: '天外流星墜', kind: 'su', d: 2800, in: cmd(UP, BJ), len: 145 },
+  ],
 };
 
 // 對手預設是胖鼠，胖鼠自己的示範對灰牛

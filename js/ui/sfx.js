@@ -465,6 +465,31 @@ KIT.bear = {
     else { clink(t, 0.6, 1600); noise(t, 0.04, 3800, 2, 0.25); }
   },
 };
+// 劉猩：大猩猩捶胸的悶鼓、破星重拳的厚爆、流星墜與天外流星墜的呼嘯與轟地、星蕉陷阱的俐落一甩
+KIT.gorilla = {
+  sp: {
+    banana(t) { tone(t, 0.12, 320, 760, 0.18, 'triangle'); noise(t, 0.1, 1400, 1.3, 0.18, 'bandpass', 2600); },
+    meteor(t) { tone(t, 0.16, 140, 420, 0.28, 'triangle'); noise(t, 0.28, 700, 1.1, 0.24, 'bandpass', 2400); tone(t + 0.06, 0.18, 880, 1320, 0.07, 'sine'); },
+    starpunch(t) { rumble(t, 0.25, 0.4, 90); tone(t + 0.14, 0.24, 150, 45, 0.6); noise(t + 0.14, 0.22, 600, 0.9, 0.38, 'bandpass', 1800); },
+    starup(t) { tone(t, 0.22, 160, 620, 0.32, 'triangle'); noise(t, 0.24, 900, 1.2, 0.26, 'bandpass', 3000); tone(t + 0.05, 0.2, 990, 1480, 0.08, 'sine'); },
+  },
+  cue: {
+    meteorS: { start(t) { boom(t, 0.85); tone(t, 0.32, 95, 32, 0.7); noise(t, 0.25, 360, 0.7, 0.42, 'lowpass', 100); } },
+    skyfallS: { start(t) { via(HALL, () => { boom(t, 1.1); tone(t, 0.55, 85, 28, 0.85); noise(t, 0.45, 420, 0.6, 0.5, 'lowpass', 90); tone(t + 0.02, 0.35, 1180, 520, 0.12, 'triangle'); }); } },
+  },
+  shot(t) { tone(t, 0.1, 360, 740, 0.16, 'triangle'); noise(t, 0.08, 1500, 1.4, 0.14); },
+  super(t) {
+    for (let i = 0; i < 3; i++) { tone(t + i * 0.13, 0.11, 130, 52, 0.5); noise(t + i * 0.13, 0.07, 280, 0.9, 0.25, 'lowpass'); }
+    rumble(t, 0.5, 0.5, 75, 1);
+    const r = t + 0.5;
+    boom(r, 0.95); tone(r, 0.45, 240, 880, 0.24, 'sawtooth'); noise(r, 0.6, 900, 0.9, 0.35, 'bandpass', 2800);
+  },
+  hit(t, big, su) {
+    if (su) { boom(t, 0.9); tone(t, 0.4, 80, 32, 0.7); tone(t + 0.02, 0.22, 1100, 620, 0.1, 'sine'); return; }
+    if (big) { tone(t, 0.28, 110, 38, 0.68); noise(t, 0.18, 460, 0.8, 0.36, 'lowpass'); tone(t + 0.01, 0.14, 980, 540, 0.08, 'triangle'); }
+    else { tone(t, 0.14, 160, 65, 0.45); noise(t, 0.08, 780, 1, 0.22, 'lowpass'); }
+  },
+};
 // ---------- 其他角色各自一套（使用者 2026-11-25：聲音每隻都做）----------
 // 每隻一個聲音的性格，零件在最下面（號角、吠、呱、嗷、呼呼、噴氣、鏘、弓弦、鈴、伺服馬達、顫音、電）。
 // shot＝飛行道具出手那一聲（沒寫的用通用的泡泡聲）；雜兵沒有超必殺，super 用 mobSuper 墊著
@@ -876,6 +901,10 @@ const SND = {
   fork({ ch, id }) { KIT[ch]?.fork?.[id]?.(ctx.currentTime); },
   slam({ ch }) { const t = ctx.currentTime; if (KIT[ch]?.slam) return KIT[ch].slam(t); boom(t, 0.9); },
   crow() { const t = ctx.currentTime; caw(t, 0.9); flap(t + 0.05, 5, 0.6); },
+  slip() { const t = ctx.currentTime; tone(t, 0.18, 520, 1680, 0.22, 'sine'); tone(t + 0.14, 0.16, 1400, 340, 0.2, 'triangle'); noise(t + 0.18, 0.12, 340, 0.9, 0.3, 'lowpass'); },   // 香蕉皮滑倒：卡通滑笛＋摔地
+  peelkick() { const t = ctx.currentTime; tone(t, 0.12, 240, 960, 0.24, 'triangle'); noise(t, 0.14, 1600, 1.2, 0.26, 'bandpass', 3200); },
+  drop() { const t = ctx.currentTime; tone(t, 0.35, 1280, 190, 0.24, 'sine'); noise(t, 0.35, 1800, 1.1, 0.28, 'bandpass', 420); },
+  fury() { const t = ctx.currentTime; tone(t, 0.22, 180, 520, 0.28, 'sawtooth'); tone(t + 0.04, 0.24, 880, 1320, 0.12, 'triangle'); noise(t, 0.2, 1200, 0.9, 0.24, 'bandpass', 2800); },
   fizzle() { const t = ctx.currentTime; noise(t, 0.12, 900, 1, 0.18, 'bandpass', 300); crackle(t, 0.12, 4, 2000, 0.1); },
   // 火球落地、火柱衝上來
   pool() { const t = ctx.currentTime; roar(t, 0.45, 0.9); tone(t, 0.15, 140, 60, 0.35); crackle(t + 0.05, 0.4, 14, 2600, 0.18); },
@@ -935,6 +964,9 @@ const SND = {
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.15); g.gain.setValueAtTime(0.12, t + 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.35);
       lfo.connect(lg); lg.connect(o.frequency); o.connect(f); f.connect(g); g.connect(dest);
       o.start(t); lfo.start(t); o.stop(t + 1.4); lfo.stop(t + 1.4);
+    } else if (ch === 'gorilla') {         // 捶胸三下悶鼓 → 第四下仰天低吼
+      if (k < 3) { tone(t, 0.16, 125 + k * 8, 48, 0.5); noise(t, 0.09, 260, 0.9, 0.24, 'lowpass'); }
+      else { rumble(t, 0.5, 0.38, 95); tone(t, 0.55, 165, 95, 0.26, 'sawtooth', 0.04); noise(t, 0.45, 420, 1.0, 0.2, 'bandpass', 220); }
     } else {                               // 爛熊結印：清的鈴兩聲＋一點沙沙的光
       tone(t, 0.9, 1320, 1320, 0.06, 'sine', 0.008); tone(t, 0.9, 1985, 1980, 0.035, 'sine', 0.008);
       tone(t + 0.09, 1.0, 880, 878, 0.05, 'sine', 0.008); noise(t, 0.5, 6000, 4, 0.03, 'bandpass', 3000, 0.12);
@@ -1102,6 +1134,10 @@ export function sfxEvent(e, pan = 0, S = null) {
     case 'fight': play('fight'); break;
     case 'clash': play('clash', e, pan); break;
     case 'crow': play('crow', e, pan); break;
+    case 'slip': play('slip', e, pan); break;
+    case 'peelkick': play('peelkick', e, pan); break;
+    case 'drop': play('drop', e, pan); break;
+    case 'fury': play('fury', e, pan); break;
     case 'zap': play('fork', { ...e, ch, id: 'zap' }, pan); break;   // 被動：胖鼠追加的雷（KIT 的 fork 表）
     case 'hide': play('shatter', e, pan); break;                     // 鼻象象皮破掉
     case 'fat': play('block', { ...e, big: 1 }, pan); break;         // 海牛肥肉頂住一下

@@ -114,6 +114,21 @@ const STANCE = {
     tn: 90, mark: [0.35],
     taunt: (u) => ({ aF: 2.05, aFz: -0.6, aN: 1.7, aNz: -0.5, head: 0.12 - 0.3 * Math.max(0, (u - 0.6) / 0.4), hr: 0.04, hy: -0.12, lean: 0.04, bend: 0.08, roll: 0, sq: 0.03 }),   // 兩手合到臉前結印、低頭，最後抬眼
   },
+  // 劉猩：重拳拳霸。紮馬前傾、巨臂垂兩側蓄勢；耍帥＝雙拳捶胸三下＋仰天長嘯
+  gorilla: {
+    base: { lean: 0.16, bend: 0.1, head: -0.1, hy: -0.14, sq: -0.06, by: -0.02, spin: -0.06, aN: 0.38, aNz: 0.48, aF: 0.5, aFz: 0.42, lN: 0.24, lF: -0.18 },
+    hz: 0.52,
+    beat: (s, c) => ({ by: -0.02 + 0.02 * Math.abs(s), sq: -0.06 + 0.03 * c, aN: 0.38 + 0.1 * s, aF: 0.5 - 0.1 * s, roll: 0.04 * c, head: -0.1 - 0.03 * s }),
+    tn: 108, mark: [0.18, 0.34, 0.5, 0.72],
+    taunt: (u) => {
+      if (u < 0.6) {                                    // 雙拳輪流捶胸三下
+        const b = Math.sin(u * Math.PI * 10);
+        return { aN: 1.45 + 0.45 * Math.max(0, b), aF: 1.45 + 0.45 * Math.max(0, -b), aNz: -0.55, aFz: -0.55, lean: -0.06, bend: -0.08, head: -0.18, sq: 0.04 * Math.abs(b), hy: -0.18 };
+      }
+      const r = Math.sin(Math.min(1, (u - 0.6) / 0.4) * Math.PI);   // 雙臂大張仰天怒吼
+      return { aN: 0.6, aF: 0.6, aNz: 1.65 * r + 0.4, aFz: 1.65 * r + 0.4, lean: -0.14 * r, bend: -0.1 * r, head: -0.3 * r, sq: 0.1 * r, by: 0.03 * r };   // 頭不仰太多：臉要看得到（海牛站姿那次一樣，臉朝天像在看天上）
+    },
+  },
 };
 export const stanceOf = (ch) => STANCE[ch] || PLAIN;
 const rest = (f) => stanceOf(f.ch).base;            // 出招收回來、被打完回到的站姿
@@ -301,6 +316,17 @@ Object.assign(ATK, {
     kick: { w: { lN: 1.0, lean: -0.32, aN: 0.7, aF: 0.5, aNz: 0.3, sq: 0.04 }, s: { lN: 1.8, lean: -0.5, aN: 1.1, aF: -0.4, aNz: 0.7, bz: 0.08 } },   // 抬腳 → 一腳踹出去
     fireball: { w: { sq: 0.1, head: -0.45, lean: -0.28, bend: -0.25, aN: 1.0, aF: 1.0, aNz: 0.4, aFz: 0.4 }, s: { head: 0.12, lean: 0.25, bend: 0.22, aN: 1.5, aF: 1.4, aNz: -0.3, aFz: -0.3, sq: -0.06 } },   // 吸一大口 → 往前噴
     susanoo: { w: { sq: -0.1, aN: 0.4, aF: 0.4, head: 0.1 }, s: { aN: 0.35, aF: 0.35, aNz: 0.5, aFz: 0.5, head: -0.2, sq: 0.06 } },   // 站著不動，背後那隻在打
+  },
+  gorilla: { ...GEN,
+    sC: { w: { aN: 2.4, aF: 2.3, lean: -0.15 }, s: { aN: 0.8, aF: 0.8, lean: 0.32, bend: 0.22, sq: -0.08 } },             // 雙拳捶
+    belly: { w: { lean: 0.35, sq: -0.15 }, s: { lean: 1.25, by: 0.28, aN: 1.1, aF: 1.1, aNz: 0.3, aFz: 0.3, head: -0.55, lN: -0.4, lF: -0.4 } },   // 猿猴滑撲
+    toss: { w: { aF: 2.3, lean: -0.18, spin: -0.35 }, s: { aF: 0.75, lean: 0.25, spin: 0.35, aN: -0.3 } },                // 丟香蕉皮
+    starpunch: { w: { aF: -1.1, aFz: 0.35, aN: 1.1, spin: -0.65, lean: 0.18, sq: -0.16, head: 0.08 }, s: { aF: 2.0, aN: -0.8, spin: 0.65, lean: 0.38, bend: 0.2, bz: 0.16, sq: 0.08 } },   // 破星重拳：大蓄力右拳轟出
+    meteor: { w: { sq: -0.22, aN: 0.4, aF: 0.4 }, s: { aN: 2.75, aF: 2.75, aNz: 0.25, aFz: 0.25, lean: 0.55, lN: 0.85, lF: 0.65, sq: 0.08 } },                                             // 流星墜：雙拳高舉撲下
+    meteorS: { w: { aN: 2.6, aF: 2.6, lean: -0.15 }, s: { aN: 1.0, aF: 1.0, aNz: 0.4, aFz: 0.4, lean: 0.6, bend: 0.38, sq: -0.26, by: -0.04, head: 0.25 } },                               // 流星墜落地雙拳砸地
+    starup: UPPER,                                                                                                                                                                           // 昇星拳：對空重上鉤
+    skyfall: { w: { aN: 1.8, aF: 1.8, aNz: -0.5, aFz: -0.5, head: -0.5, sq: 0.12 }, s: { aN: 2.9, aF: 2.9, lean: 1.05, lN: -0.4, lF: -0.4, sq: 0.18 } },                                    // 天外流星墜：捶胸衝天→化身流星俯衝
+    skyfallS: { w: { aN: 2.8, aF: 2.8, lean: -0.2, head: -0.3 }, s: { aN: 0.9, aF: 0.9, aNz: 0.6, aFz: 0.6, lean: 0.68, bend: 0.42, sq: -0.3, by: -0.05, head: 0.3 } },                    // 天外流星墜砸地狂轟
   },
   dwarf: { ...GEN,
     chop: { w: { aN: 2.8, aF: 2.4, lean: -0.2, head: -0.2 }, s: { aN: 0.7, aF: 0.6, lean: 0.4, bend: 0.3 } },   // 鎬子從頭上劈下來

@@ -3,8 +3,8 @@
 // 畫面：每個畫面讀一次比賽狀態，擺好場上每隻角色（左右 x、前後 z、高度 y）、泡泡、浪、氣焰和斜斜往下看的鏡頭，事件（打中、擋住、超必殺…）變成特效。只讀不寫，回滾重算也不怕。
 
 import * as THREE from 'three';
-import { BUILD, recolor, aimTrunk, kunaiMesh, stanceProps, showProps } from './models.js';
-export { kunaiMesh };
+import { BUILD, recolor, aimTrunk, kunaiMesh, bananaMesh, stanceProps, showProps } from './models.js';
+export { kunaiMesh, bananaMesh };
 import { markOf, isAlt, footMark, placeMark, laneMark, placeLane } from './mark.js';
 import { poseOf, applyPose, ZERO, stanceOf, tauntOf } from './poses.js';
 import { FX, starSprite, bubbleMesh, beamMesh, shapeBeam, fireballMesh, ringMesh, soundMesh, VIOLET } from './fx.js';
@@ -568,6 +568,26 @@ export class View {
         break;
       }
       case 'crow': this.fx.shards(e.x * U, 1.0, '#2a2430', 8, 2.5, z); this.fx.glow(e.x * U, 1.0, '#9b6cff', 0.8, z, 0.2); break;   // 烏鴉從對手背後飛來（出發的地方掉幾根羽毛）
+      case 'slip': {                                       // 香蕉皮滑倒：香蕉碎片＋星光＋煙塵
+        const x = e.x * U;
+        this.fx.shards(x, 0.25, '#f7d038', 10, 4.2, z); this.fx.shards(x, 0.35, '#3ee082', 6, 3.2, z);
+        this.fx.shock(x, 0.25, '#fff099', 1.4, z, 0.22); this.fx.dust(x, 0, 7, null, z);
+        break;
+      }
+      case 'peelland': this.fx.dust(e.x * U, 0, 3, null, z); this.fx.groundRing(e.x * U, z, '#f7d038', 0.7, 0.22); break;
+      case 'peelkick': this.fx.shock(e.x * U, 0.22, '#3ee082', 1.5, z, 0.24); this.fx.flare(e.x * U, 0.25, '#f7d038', 2.2, z, 0.2); break;
+      case 'drop': {                                       // 天外流星墜鎖定落點：地上亮星陣＋天降翡翠光柱
+        const x = e.x * U, c = col(e.s);
+        this.fx.groundRing(x, z, c, 3.4, 0.45); this.fx.groundRing(x, z, HOT, 1.8, 0.35);
+        this.fx.pillar(x, z, c, 5.5); this.fx.flare(x, 0.4, c, 4.5, z, 0.3);
+        break;
+      }
+      case 'fury': {                                       // 劉猩星怒發動：翡翠星爆
+        const x = e.x * U, y = e.y * U, c = col(e.s);
+        this.fx.shock(x, y, c, 2.4, z, 0.3); this.fx.rays(x, y, c, 2.8, z, 0.26); this.fx.motes(x, y, '#fff4a0', 8, z, 0.7);
+        if (this.fighters[e.s]) this.fighters[e.s].flash = Math.max(this.fighters[e.s].flash, 0.45);
+        break;
+      }
       case 'grab': { const p = S.p[e.s]; this.fx.spark((p.x + p.face * 300) * U, CHARS[p.ch].h * U * 0.6, 0, '#ffffff', p.z * U); break; }
       case 'dizzy': { const p = S.p[e.s]; this.fx.shards(p.x * U, CHARS[p.ch].h * U, '#ffe98a', 8, 2.5, p.z * U); break; }
       case 'land':
@@ -727,6 +747,7 @@ export class View {
       else aimTrunk(T, LZ, 0, 0);
     }
     this.elephantFx(S, p, v, m);
+    this.gorillaFx(S, p, v, m, C);
     this.stanceFx(p, v);
     // 海獅鼻子上的球：頂出去之後到收招前不在鼻子上
     if (v.model.ball) v.model.ball.visible = !(m && m.proj && p.t >= m.proj.at);
@@ -933,11 +954,24 @@ export class View {
   lookProj(S, q, m) {
     const x = q.x * U, y = q.y * U, z = q.z * U;
     if (!m) {
-      m = q.look === 'kunai' ? kunaiMesh() : q.look === 'crow' ? crowMesh() : fireballMesh();
+      m = q.look === 'kunai' ? kunaiMesh() : q.look === 'crow' ? crowMesh() : q.look === 'banana' ? bananaMesh() : fireballMesh();
       m.userData.gr = 1;                                 // 消失的時候不冒泡泡
       this.projs.set(q.id, m); this.scene.add(m);
     }
     m.position.set(x, y, z);
+    if (q.look === 'banana') {
+      m.scale.setScalar(q.pl === 2 ? 1.25 : 1.15);
+      if (q.pl === 2) {                                  // 躺在地上：微微晃＋偶爾冒星點方便辨識
+        m.position.y = 0.02;
+        m.rotation.set(0, q.id * 1.1 + 0.06 * Math.sin(this.clock * 4 + q.id), 0);
+        if (q.t % 18 === 0) this.fx.speck(x + (Math.random() - 0.5) * 0.2, 0.12, '#3ee082', 0.25, z, -1.2, 0.6);
+      } else {                                           // 飛在空中（丟出或被重拳轟飛）：翻滾＋拖星光
+        m.rotation.set(q.t * 0.32, Math.atan2(-(q.vz || 0), q.vx || 1), q.t * 0.45);
+        if (q.fast && q.t % 2 === 0) this.fx.trail(x - Math.sign(q.vx || 1) * 0.15, y, '#3ee082', 0.9, z, 0.08);
+        else if (q.t % 4 === 0) this.fx.speck(x, y, '#f7d038', 0.4, z, 0);
+      }
+      return;
+    }
     if (q.look === 'kunai') {
       m.rotation.y = Math.atan2(-q.vz, q.vx);
       if (q.t % 3 === 0) this.fx.speck(x, y, '#d8d0e8', 0.3, z, 0);
@@ -1022,6 +1056,24 @@ export class View {
       this.fx.dust(x - p.face * C.w * U, 0, 1, null, z);
       this.fx.trail(x - p.face * C.w * U * 1.4, (p.y + C.h * 0.4) * U, c, 0.4 + p.pv / P.max, z, 0.08);
     } else if (P.k === 'ember' && p.hp < p.mhp && v.fxT % Math.max(3, 22 - ((p.mhp - p.hp) * 20 / p.mhp | 0)) === 0) this.fx.embers(x, by(), z, 1, C.w * U * 2);
+    else if (P.k === 'fury' && (p.pv >= P.max || p.pv < 0) && v.fxT % 5 === 0) {
+      this.fx.motes(x + (Math.random() - 0.5) * C.w * U * 2, by(), c, 2, z, 0.55);
+      if (v.fxT % 10 === 0) this.fx.speck(x + (Math.random() - 0.5) * 0.5, by(), '#fff099', 0.6, z, -1.8, 0.7);
+    }
+  }
+  // 劉猩：破星重拳集氣時拳頭冒翡翠星光；流星墜／天外流星墜俯衝時拖出流星尾光
+  gorillaFx(S, p, v, m, C) {
+    if (p.ch !== 'gorilla' || !m) return;
+    const id = m.id, x = p.x * U, y = p.y * U, z = p.z * U, c = C.pal?.[0] || C.color;
+    if (id === 'starpunch' && p.chg > 0 && v.fxT % 2 === 0) {
+      const k = p.chg / m.charge.max;
+      this.fx.glow(x - p.face * 0.25, y + 0.85, c, 0.5 + k * 1.1, z, 0.14);
+      this.fx.motes(x - p.face * 0.25, y + 0.85, k > 0.8 ? '#fff4a0' : c, 2, z, 0.4);
+    }
+    if ((id === 'meteor' || id === 'skyfall') && p.air && p.vy < 0 && v.fxT % 2 === 0) {
+      this.fx.trail(x, y + 0.7, c, id === 'skyfall' ? 1.8 : 1.1, z, 0.14);
+      this.fx.speck(x + (Math.random() - 0.5) * 0.4, y + 0.9, '#fff4a0', 1.0, z, -2.0, 0.8);
+    }
   }
   // 站姿（poses.js STANCE）：企鵝托在鰭上的火；站久了耍帥，招式寫的 mark 那一刻放特效
   stanceFx(p, v) {
@@ -1054,6 +1106,11 @@ export class View {
       else if (p.ch === 'penguin') { const w = PALM.copy(v.palm ? v.palm.position : at(J.aF, 0, -0.5, 0.1)); this.fx.glow(w.x, w.y, '#ff9a3a', 1.3, w.z, 0.25); for (let i = 0; i < 9; i++) this.fx.flame(w.x, w.y, w.z, 0.2, (Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 1.2, 0.4); }
       else if (p.ch === 'dog') { const w = at(J.head, 0, 0.15, 0.2); this.fx.motes(w.x, w.y, '#fff3c0', 5, w.z, 0.5); }
       else if (p.ch === 'bear') { const w = at(J.aF, 0, -0.32, 0.06); this.fx.glow(w.x, w.y, col, 0.9, w.z, 0.3); this.fx.motes(w.x, w.y, col, 5, w.z, 0.4); }
+      else if (p.ch === 'gorilla') {
+        const w = at(J.upper, 0, 0.16, 0.35);
+        if (k < 0.6) { this.fx.shock(w.x, w.y, col, 1.0, w.z, 0.2); this.shake = Math.max(this.shake, 0.025); }
+        else { this.fx.wave(x, z, col, 2.0, 0.4); this.fx.motes(w.x, w.y + 0.3, '#fff099', 7, w.z, 0.6); this.shake = Math.max(this.shake, 0.04); }
+      }
     }
   }
   // 臘腸狗：長長臘腸（前半身往前推、中間拉長；拉的時候轉成正側面，不然會往鏡頭伸）、耳旋風耳朵往外甩、鑽褲襠揚土、埋骨頭扒土

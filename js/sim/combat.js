@@ -149,6 +149,10 @@ function applyHit(S, a, d, h, kind, fromX, isProj, m = null) {
   }
   // 被動（角色表 pas，打中才算，被擋、被格檔不算）
   const PA = a !== d && charOf(a).pas, PD = charOf(d).pas;
+  if (PA && PA.k === 'fury') {
+    if (a.pv < 0) h = { ...h, dmg: (h.dmg * PA.dmg / 100) | 0 };         // 星怒滿開出的必殺：傷害加成
+    else if (a.pv < PA.max) { const was = a.pv; a.pv = Math.min(PA.max, a.pv + PA.hit); if (was < PA.max && a.pv >= PA.max) S.ev.push({ k: 'pas', s: a.i }); }
+  }
   if (PA && PA.k === 'zoom') a.pv = Math.min(PA.max, a.pv + PA.per);     // 興奮搖尾（臘腸狗）：每打中一下跑速多一點
   if (PA && PA.k === 'zap' && !a.pv && !isProj && m && charOf(a).normals[m.id] === m) {   // 狂雷附體（胖鼠）：普通技打中多一道閃電，進冷卻
     h = { ...h, dmg: h.dmg + PA.dmg, hs: (h.hs || 0) + PA.hs };
@@ -170,14 +174,19 @@ function applyHit(S, a, d, h, kind, fromX, isProj, m = null) {
     cardHit(S, a, d, h, m, isProj, first, hp0);
     return;
   }                        // 被抓的或在抓人的被打，手就鬆了
-  // 霸體（招式的 armor，鼻象）：那段時間挨輕的普通拳不停招，血照扣
+  // 霸體（招式的 armor，鼻象／劉猩星怒必殺起手）：那段時間挨輕的普通拳不停招，血照扣
   const dm = d.act === 'atk' ? moveOf(d) : null;
-  if (dm && dm.armor && d.t >= dm.armor[0] && d.t <= dm.armor[1] && kind === 'n' && !isProj && !h.kd && h.fall < ARMOR_FALL && d.hp > h.dmg) {
+  const furyArm = PD && PD.k === 'fury' && d.pv < 0 && d.act === 'atk' && d.t <= PD.arm;
+  if (((dm && dm.armor && d.t >= dm.armor[0] && d.t <= dm.armor[1]) || furyArm) && kind === 'n' && !isProj && !h.kd && h.fall < ARMOR_FALL && d.hp > h.dmg) {
     d.hp -= h.dmg; d.lh = a.i; d.lhT = S.f; d.lhN = d.H.n;
     a.stop = h.stop; a.con = 1; d.stop = 2;
     S.ev.push({ k: 'hit', s: a.i, d: d.i, x: ex, y: ey, z: ez, big: 0, dmg: h.dmg, combo: 1, kind, stop: h.stop, armor: 1 });
     cardHit(S, a, d, h, m, isProj, first, hp0);
     return;
+  }
+  if (PD && PD.k === 'fury' && d.pv >= 0 && d.pv < PD.max) {             // 星怒（劉猩）：挨打積怒
+    const was = d.pv; d.pv = Math.min(PD.max, d.pv + PD.hurt);
+    if (was < PD.max && d.pv >= PD.max) S.ev.push({ k: 'pas', s: d.i });
   }
   // 肥肉緩衝（海牛，被動 fat）：出招中被打不停招、血照扣（打死的那下照常），進冷卻
   if (PD && PD.k === 'fat' && !d.pv && d.act === 'atk' && d.hp > h.dmg) {
@@ -341,7 +350,7 @@ export function resolveHits(S, booms = []) {
   for (let i = 0; i < pr.length; i++) {
     for (let j = i + 1; j < pr.length; j++) {
       const a = pr[i], b = pr[j];
-      if (a.team !== b.team && a.life > 0 && b.life > 0 && !a.wt && !b.wt && !a.pierce && !b.pierce && Math.abs(a.x - b.x) < (a.w + b.w) && Math.abs(a.y - b.y) < (a.h + b.h) && Math.abs(a.z - b.z) < Z_REACH) {
+      if (a.team !== b.team && a.life > 0 && b.life > 0 && !a.wt && !b.wt && !a.pierce && !b.pierce && !a.pl && !b.pl && Math.abs(a.x - b.x) < (a.w + b.w) && Math.abs(a.y - b.y) < (a.h + b.h) && Math.abs(a.z - b.z) < Z_REACH) {
         a.life = b.life = 0;
         S.ev.push({ k: 'clash', x: (a.x + b.x) >> 1, y: (a.y + b.y) >> 1, z: a.z });
       }
@@ -350,6 +359,7 @@ export function resolveHits(S, booms = []) {
   wallBlocks(S, pr);                                   // 岩塊擋下來的先消掉
   for (const q of pr) {
     if (q.life <= 0 || q.wt) continue;                  // 腳下還在亮（火焰爆擊）的打不到人
+    if (q.pl) { peelHit(S, q); continue; }
     if (q.gr || q.bt) { crackHits(S, q); continue; }
     const qb = [q.x - q.w, q.y - q.h, q.x + q.w, q.y + q.h];
     for (const d of S.p) {
@@ -394,9 +404,59 @@ function crackHits(S, q) {
   }
 }
 
+// 香蕉皮陷阱（劉猩）：落地後任何人（含自己）踩到都會順著原本移動的方向滑倒，方便接招；被重拳／流星墜轟飛時在半空也會絆倒敵人
+function peelHit(S, q) {
+  const own = S.p[q.o], P = movesOf(own)[q.mv]?.proj?.peel;
+  if (!P) return;
+  const fly = q.pl === 1;
+  if (!fly && q.arm > 0) return;
+  for (const d of S.p) {
+    if (fly && d.team === q.team) continue;              // 剛丟出／轟飛還在半空：只絆敵人；落地後任何人（含自己！）踩到都滑倒
+    if (d.hp <= 0 || d.gone || strikeInv(d) || isUnder(d) || d.act === 'fall' || d.act === 'grabbed') continue;
+    if (!fly && (d.air || d.y > 0)) continue;
+    const C = CHARS[d.ch];
+    if (Math.abs(d.x - q.x) > P.r + (C.w >> 1) || Math.abs(d.z - q.z) > P.zr) continue;
+    if (fly && (q.y < d.y || q.y > d.y + C.h)) continue;
+    const sdir = d.vx ? (d.vx > 0 ? 1 : -1) : fly && q.vx ? (q.vx > 0 ? 1 : -1) : d.face;
+    const svx = Math.min(P.slipMax, Math.max(P.slipV, Math.abs(d.vx)));   // 站著踩 slipV，跑過來踩的滑更快、最多 slipMax
+    const self = d.team === q.team;
+    if (d.hold >= 0) release(S, d);
+    if (d.item >= 0) dropItem(S, d, sdir);
+    const dmg = self ? Math.min(Math.max(0, d.hp - 1), P.dmg >> 1) : ((P.dmg * own.pow) / 100 | 0);
+    d.hp = Math.max(0, d.hp - dmg);
+    d.face = -sdir;
+    launch(d, sdir, svx, P.slipVy, self ? null : own);
+    d.jug = 0;
+    d.stop = 6;
+    q.life = 0;
+    const PO = charOf(own).pas;
+    if (PO && PO.k === 'fury' && own.pv >= 0 && own.pv < PO.max) {
+      const was = own.pv;
+      own.pv = Math.min(PO.max, own.pv + (self ? PO.self : PO.slip));
+      if (was < PO.max && own.pv >= PO.max) S.ev.push({ k: 'pas', s: own.i });
+    }
+    S.ev.push({ k: 'slip', s: d.i, o: q.o, x: q.x, z: q.z, self: self ? 1 : 0, dmg });
+    break;
+  }
+}
+
 const CURL = [3, -2, 1, -3, 2, -1, 3, -2];
 export function moveProjectiles(S) {
   for (const q of S.pr) {
+    if (q.pl) {
+      if (q.pl === 2) { if (q.arm > 0) q.arm--; q.t++; q.life--; continue; }
+      q.x += q.vx; q.z = Math.max(zFar(S), Math.min(zNear(S), q.z + (q.vz || 0)));
+      if (q.x < S.lo + 160) { q.x = S.lo + 160; q.vx = (-q.vx) >> 1; }
+      if (q.x > S.hi - 160) { q.x = S.hi - 160; q.vx = (-q.vx) >> 1; }
+      q.y += q.vy; q.vy -= q.g; q.t++; q.life--;
+      if (q.y <= 0) {
+        q.y = 0; q.pl = 2; q.vx = 0; q.vy = 0; q.vz = 0; q.fast = 0;
+        const P = movesOf(S.p[q.o])[q.mv]?.proj?.peel;
+        q.arm = P ? P.arm : 4;
+        S.ev.push({ k: 'peelland', id: q.id, s: q.o, x: q.x, z: q.z });
+      }
+      continue;
+    }
     if (q.gr) {
       // 地裂：炸開的時候停住；還在竄的時候出手的人不在這招了（被打斷）就消失，竄到底就炸
       const a = S.p[q.o];

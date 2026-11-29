@@ -18,6 +18,7 @@ const POSE = {
   elephant: { head: -0.6, aN: 0.3, aNz: 0.6, aF: 1.1, aFz: 1.5, lN: 0.95, lean: -0.2, sq: 0.05 },                          // 鼻子捲著岩塊舉高、一腳抬起
   penguin: { aF: 1.35, aFz: 0.15, aN: 2.15, aNz: -0.55, head: 0.18, lean: 0.05 },                                           // 一鰭托火、一鰭掩面
   bear: { aN: 1.75, aNz: -0.55, aF: 0.25, aFz: 0.2, head: -0.08, lean: -0.04 },                                              // 一隻手舉到臉前（結印），面無表情
+  gorilla: { aN: 1.45, aNz: -0.45, aF: 1.55, aFz: 0.65, lean: 0.14, bend: 0.08, head: -0.18, sq: -0.04 },                  // 一拳捶胸、一拳揚起，霸氣俯視
 };
 const WALK = { lean: 0.42, bend: 0.12, aN: 1.1, aF: -0.8, lN: 0.9, lF: -0.7, head: -0.12 };   // 朝鏡頭衝（一手前一手後）
 const DOGWALK = { ...WALK, lean: 0.04, bend: 0, head: -0.25 };   // 臘腸狗身體長又低，一前傾鼻子就插進地板：不傾、頭抬起來
@@ -31,8 +32,9 @@ const CAST = [
   { id: 'dog', x: 1.75, z: -0.4, s: 0.85, yaw: -0.6, rim: '#ffd84a', walk: 1, long: 0.4 },
   { id: 'marmot', x: 0.1, z: 2.5, s: 1.05, yaw: 0.15, rim: '#f2a93b' },
   { id: 'bear', x: 0.85, y: 2.0, z: -3.9, s: 1.15, yaw: -0.25, rim: '#9b6cff' },
+  { id: 'gorilla', x: -1.15, y: 1.9, z: -3.85, s: 1.12, yaw: 0.25, rim: '#3ee082' },
 ];
-const STEPS = [{ x: -3.3, z: -2.5, w: 2.2, d: 1.6, h: 0.6 }, { x: 2.5, z: -2.7, w: 2.2, d: 1.6, h: 0.6 }, { x: 0.85, z: -4.0, w: 1.8, d: 1.4, h: 2.0 }];   // 後排站的石台（中間最高那座給爛熊）
+const STEPS = [{ x: -3.3, z: -2.5, w: 2.2, d: 1.6, h: 0.6 }, { x: 2.5, z: -2.7, w: 2.2, d: 1.6, h: 0.6 }, { x: 0.85, z: -4.0, w: 1.8, d: 1.4, h: 2.0 }, { x: -1.15, z: -3.95, w: 1.9, d: 1.4, h: 1.9 }];   // 後排站的石台（最高兩座給爛熊、劉猩）
 
 export class Poster {
   constructor(renderer, ink) {

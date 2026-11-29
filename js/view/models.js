@@ -531,6 +531,48 @@ export function buildBear() {
   return { root, turn, J: { body, upper, head, aN, aF, tail, lN, lF }, tongue: null, h: 1.35 };
 }
 
+// 劉猩（大猩猩，諧音流星）：圓胖寬肩的銀背大猩猩，深炭黑毛＋銀灰背毛＋暖灰褐臉胸與巨拳、濃眉大耳、短粗腿
+export function buildGorilla() {
+  const { root, turn, body } = rig();
+  const C = '#45414e', SILVER = '#9aa1ad', SKIN = '#7d695e', DARK = '#1c1920';   // 毛不用近黑：場地暗，太黑的話內線、明暗都看不到
+  const k = kit(body);
+  k.ball(0.43, C, 0, 0.48, 0, { sx: 1.08, sy: 0.92, sz: 0.92 });                    // 厚實下盤
+  k.ball(0.32, SILVER, 0, 0.56, -0.13, { sx: 1.0, sy: 0.88, sz: 0.65, line: false }); // 下背銀毛（收在身體裡，只從背上透出來，不凸出輪廓線）
+  const lN = joint(body, -0.21, 0.22, 0.02), lF = joint(body, 0.21, 0.22, 0.02);
+  for (const l of [lN, lF]) {
+    const q = kit(l);
+    q.ball(0.14, C, 0, -0.06, 0.01, { sx: 0.98, sy: 1.05, sz: 1.05 });
+    q.ball(0.11, SKIN, 0, -0.17, 0.06, { sx: 1.1, sy: 0.45, sz: 1.35 });            // 腳掌
+  }
+  const tail = joint(body, 0, 0.3, -0.36);                                          // 猩猩無尾，留空關節給姿勢表
+  const upper = joint(body, 0, 0.78, 0.02);
+  const u = kit(upper);
+  u.ball(0.44, C, 0, 0.16, 0.02, { sx: 1.15, sy: 0.95, sz: 0.92 });                 // 寬厚胸肩
+  u.ball(0.35, SILVER, 0, 0.2, -0.12, { sx: 1.1, sy: 0.84, sz: 0.66, line: false }); // 銀背
+  u.ball(0.3, SKIN, 0, 0.13, 0.29, { sx: 1.05, sy: 0.9, sz: 0.55, line: false });   // 胸口一塊（置中；原本兩塊分開，側身時像斑點）
+  const head = joint(upper, 0, 0.46, 0.1);
+  const h = kit(head);
+  h.ball(0.28, C, 0, 0.06, -0.02, { sx: 1.02, sy: 1.04, sz: 0.98 });                // 頭顱
+  h.ball(0.16, C, 0, 0.24, -0.05, { sx: 0.84, sy: 0.85, sz: 0.9 });                 // 猩猩頭頂冠
+  h.ball(0.21, SKIN, 0, 0.0, 0.11, { sx: 0.98, sy: 0.9, sz: 0.72, line: false });   // 臉面
+  h.ball(0.165, SKIN, 0, -0.09, 0.22, { sx: 1.24, sy: 0.76, sz: 0.85 });            // 厚實吻部
+  h.ball(0.105, C, 0, 0.14, 0.2, { sx: 1.78, sy: 0.44, sz: 0.72, rx: 0.1 });        // 圓潤濃眉骨
+  for (const s of [-1, 1]) {
+    h.ball(0.034, INK, s * 0.095, 0.055, 0.258, { line: false });                   // 眼
+    h.ball(0.013, '#fffaf0', s * 0.095 - s * 0.011, 0.068, 0.288, { line: false });
+    h.ball(0.02, DARK, s * 0.045, -0.045, 0.355, { sx: 1.2, sy: 0.8, line: false }); // 鼻孔
+    h.ball(0.072, SKIN, s * 0.275, 0.04, -0.01, { sx: 0.48, sy: 0.95, sz: 0.8 });   // 圓耳
+  }
+  h.box(0.13, 0.016, 0.02, INK, 0, -0.145, 0.34, { line: false });                  // 堅毅嘴線
+  const aN = joint(upper, -0.47, 0.22, 0.06), aF = joint(upper, 0.47, 0.22, 0.06);
+  for (const [a, s] of [[aN, -1], [aF, 1]]) {
+    const q = kit(a);
+    q.ball(0.15, C, s * 0.03, -0.2, 0.02, { sx: 0.95, sy: 1.85, sz: 0.98, rz: s * 0.12 }); // 粗壯長臂
+    q.ball(0.155, SKIN, s * 0.04, -0.45, 0.06, { sx: 1.05, sy: 0.92, sz: 1.12 });          // 巨大猩拳
+  }
+  return { root, turn, J: { body, upper, head, aN, aF, tail, lN, lF }, tongue: null, h: 1.45 };
+}
+
 // 第二套色（同角色對打時第二隻穿）：主色換掉、眼睛嘴巴描邊不動。明暗跟本來的差一截，遠遠看也分得出來；沒寫的角色不換
 export const ALT = {
   manatee: { '#8fa8b2': '#a88e84', '#aac0c8': '#c8b0a4' },                                   // 灰藍 → 粉褐
@@ -539,6 +581,7 @@ export const ALT = {
   penguin: { '#f3efe6': '#7d90a6', '#eadcbc': '#e8c87a', '#d9cdb8': '#e0b868' },            // 白 → 石板藍、嘴腳偏黃
   dog: { '#f6c93c': '#b8673a', '#d9a62a': '#8e4826', '#e6b232': '#a3552e' },                 // 黃 → 紅棕（真的臘腸狗那種）
   bear: { '#f3f1ec': '#c49a72' },                                                            // 白 → 蜂蜜棕（棕熊）
+  gorilla: { '#45414e': '#dedad0', '#9aa1ad': '#f5f2eb', '#7d695e': '#9b7b6a' },             // 炭黑銀背 → 白毛雪猿
 };
 export function recolor(root, ch) {
   const map = ALT[ch];
@@ -547,7 +590,19 @@ export function recolor(root, ch) {
   repaint(root, (h) => to[h], 'alt:' + ch);
 }
 
-const MAKE = { manatee: buildManatee, marmot: buildMarmot, elephant: buildElephant, penguin: buildPenguin, dog: buildDog, bear: buildBear, sealion: buildSealion, hammer: buildHammer, squid: buildSquid, frog: buildFrog, mushroom: buildMushroom, moss: buildMoss, dwarf: buildDwarf, ...FOREST, ...MOON };
+const MAKE = { manatee: buildManatee, marmot: buildMarmot, elephant: buildElephant, penguin: buildPenguin, dog: buildDog, bear: buildBear, gorilla: buildGorilla, sealion: buildSealion, hammer: buildHammer, squid: buildSquid, frog: buildFrog, mushroom: buildMushroom, moss: buildMoss, dwarf: buildDwarf, ...FOREST, ...MOON };
+// 香蕉皮（劉猩的陷阱）：三片張開的金黃色蕉皮＋頂端褐色蒂頭
+export function bananaMesh() {
+  const g = new THREE.Group(), Y = '#f7d038', IN = '#fff2b0', STEM = '#5c3b1e';
+  const k = kit(g);
+  k.caps(0.032, 0.07, STEM, 0, 0.15, 0, { rz: 0.18 });
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3 + 0.3, cx = Math.cos(a), cz = Math.sin(a);
+    k.ball(0.068, Y, cx * 0.13, 0.055, cz * 0.13, { sx: 2.1, sy: 0.42, sz: 0.9, ry: -a, rz: -0.45 });
+    k.ball(0.048, IN, cx * 0.12, 0.04, cz * 0.12, { sx: 1.7, sy: 0.3, sz: 0.65, ry: -a, rz: -0.45, line: false });
+  }
+  return merge({ root: g }).root;
+}
 // 苦無（朝 +x，尖端在 +0.2）：爛熊丟的飛行道具、站姿反握在手上的都是這支
 export function kunaiMesh() {
   const g = new THREE.Group();

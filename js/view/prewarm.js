@@ -9,7 +9,7 @@ import { QUESTS } from '../sim/quests/index.js';
 import { ROSTER, CHARS } from '../sim/chars/index.js';
 import { ITEMS } from '../sim/items.js';
 import { bubbleMesh, fireballMesh, ringMesh, soundMesh } from './fx.js';
-import { kunaiMesh, crowMesh, arrowMesh, ballMesh } from './view.js';
+import { kunaiMesh, bananaMesh, crowMesh, arrowMesh, ballMesh } from './view.js';
 
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
@@ -49,7 +49,7 @@ function fakeState(quest, ids) {
 
 // 飛行道具的模型（狀態裡要湊齊欄位太麻煩，直接擺）、熊的修羅護法身
 function extras(view, x) {
-  const list = [bubbleMesh(), fireballMesh(), ringMesh('#ff7a2a'), soundMesh(), kunaiMesh(), crowMesh()];
+  const list = [bubbleMesh(), fireballMesh(), ringMesh('#ff7a2a'), soundMesh(), kunaiMesh(), bananaMesh(), crowMesh()];
   for (const c of Object.values(CHARS)) if (c.shot) list.push(c.shot[2] === 'arrow' ? arrowMesh(c.shot) : ballMesh(c.shot));
   list.forEach((m, i) => { m.position.set(x + (i % 6 - 2.5) * 0.4, 0.8 + (i / 6 | 0) * 0.3, 0.4); view.scene.add(m); });
   const g = view.makeGhost({ ch: 'bear' });

@@ -79,7 +79,14 @@ export function startMove(S, f, m) {
   f.mgz = f.mgx = 0;
   if (m.mag && !f.air) magnet(S, f, m);
   if (m.flash) { S.freeze = 30; S.fwho = f.i; S.ev.push({ k: 'super', s: f.i, id: m.id }); }
-  else if (m.kind === 'sp' && !m.sub) S.ev.push({ k: 'sp', s: f.i, id: m.id });
+  else if (m.kind === 'sp' && !m.sub) {
+    const P = charOf(f).pas;
+    if (P && P.k === 'fury' && f.pv >= P.max && !(m.proj && m.proj.peel)) {
+      f.pv = -1;                                         // 星怒滿：這發必殺傷害加成且起手霸體（丟香蕉不消耗）
+      S.ev.push({ k: 'fury', s: f.i, x: f.x, y: f.y + 700, z: f.z });
+    }
+    S.ev.push({ k: 'sp', s: f.i, id: m.id });
+  }
 }
 
 // 必殺指令：防＋方向＋攻／跳，魔力不夠就不出（按下去的攻、跳照一般的算）
@@ -91,7 +98,7 @@ function trySpecial(S, f) {
   for (const s of [...C.supers, ...C.specials]) {
     if (s.d !== c.d || s.btn !== btn) continue;
     if (f.mp < s.m.mp) return false;
-    if (s.m.proj && S.pr.some((q) => q.o === f.i && q.mv === s.m.id)) return false;   // 同一招一次只能有一顆（泡泡、地裂、火球）
+    if (s.m.proj && !s.m.proj.peel && S.pr.some((q) => q.o === f.i && q.mv === s.m.id)) return false;   // 同一招一次只能有一顆（香蕉皮除外，最多 max 個）
     if (s.m.spawn && S.it.some((q) => q.own === f.i)) return false;                    // 自己放的東西（骨頭）還在就不能再放
     if (c.d === 'f') f.face = c.x;
     consumeCommand(f.H, c);
@@ -400,6 +407,7 @@ export function pasStep(S, ko) {
     if (!P || f.hp <= 0 || f.gone || f.act === 'ko') continue;
     if (P.k === 'crow') crow(S, f, P);
     else if (P.k === 'zoom') { if (f.pv > 0 && S.f % P.drop === 0) f.pv--; }
+    else if (P.k === 'fury') { if (f.pv < 0 && f.act !== 'atk') f.pv = 0; }
     else if (P.cd && f.pv > 0) {
       f.pv = Math.max(0, f.pv - (P.under && isUnder(f) ? P.under : 1));
       if (!f.pv) S.ev.push({ k: 'pas', s: f.i });
@@ -431,6 +439,7 @@ export function pasMeter(f) {
   if (P.k === 'crow') return { k: f.pv / P.every, on: 0 };
   if (P.k === 'zoom') return { k: f.pv / P.max, on: f.pv > 0 ? 1 : 0, v: (f.pv / 10) | 0 };
   if (P.k === 'ember') { const r = emberRate(f, P); return { k: (r - 100) / (P.max - 100), on: r > 100 ? 1 : 0, v: (r / 10) | 0 }; }
+  if (P.k === 'fury') return { k: f.pv < 0 ? 1 : f.pv / P.max, on: f.pv >= P.max || f.pv < 0 ? 1 : 0 };
   return { k: 1 - f.pv / P.cd, on: f.pv ? 0 : 1 };
 }
 // 企鵝回魔的倍率（百分比）：滿血 100，扣越多越快，沒血時 max
@@ -669,8 +678,43 @@ function atkStep(S, f, C) {
         f.vz = Math.max(-32, Math.min(32, o.z - f.z));
       }
     }
-  }
+  } else if (m.zm) f.vz = m.zm * dirZ(f.H);
   if (m.jump && f.t === m.jump[0]) { f.air = 1; f.vy = m.jump[2]; f.vx = m.jump[1] * f.face; }
+  // 天外流星墜：跳到頂鎖定最近的敵人，斜斜衝下去、落地剛好在他身上（不瞬移：照落地要幾幀把左右前後的速度分好）
+  if (m.drop && f.t === m.drop.at) {
+    let best = null, bd = m.drop.r + 1;
+    for (const e of S.p) {
+      if (e.team === f.team || e.hp <= 0 || e.gone) continue;
+      const d = Math.abs(e.x - f.x) + Math.abs(e.z - f.z);
+      if (d < bd) { bd = d; best = e; }
+    }
+    const tx = Math.max(S.lo + C.w, Math.min(S.hi - C.w, best ? best.x : f.x + f.face * 1800));
+    const tz = Math.max(zFar(S), Math.min(zNear(S), best ? best.z : f.z));
+    let n = 0;
+    for (let y = f.y, v = m.drop.vy; y > 0; y += v, v -= GRAV) n++;
+    n = Math.max(1, n);
+    if (tx !== f.x) f.face = tx > f.x ? 1 : -1;
+    f.air = 1; f.vx = ((tx - f.x) / n) | 0; f.vz = ((tz - f.z) / n) | 0; f.vy = m.drop.vy;
+    S.ev.push({ k: 'drop', s: f.i, x: tx, z: tz });
+  }
+  // 香蕉皮連動：破星重拳高速往前轟飛、流星墜把附近香蕉震起往前彈、超必殺把全場香蕉往外震飛
+  if (m.peelAct && f.t === m.peelAct.at) {
+    const A = m.peelAct;
+    for (const q of S.pr) {
+      if (q.pl !== 2 || q.life <= 0) continue;
+      const dx = q.x - f.x, dz = q.z - f.z;
+      if (A.mode === 'blast') {
+        if (dx * f.face < -200 || dx * f.face > A.r || Math.abs(dz) > A.zr) continue;
+        q.pl = 1; q.fast = 1; q.vx = f.face * A.vx; q.vy = A.vy; q.vz = 0; q.g = 3; q.y = 140; q.arm = 0;
+      } else {
+        if (Math.abs(dx) > A.r || Math.abs(dz) > A.zr) continue;
+        const dir = A.mode === 'scatter' ? (dx >= 0 ? 1 : -1) : f.face;
+        q.pl = 1; q.fast = 1; q.vx = dir * A.vx; q.vy = A.vy; q.vz = A.mode === 'scatter' ? (dz >= 0 ? 14 : -14) : 0; q.g = 4; q.y = 120; q.arm = 0;
+      }
+      q.team = f.team; q.o = f.i;                          // 誰轟飛的就算誰的（鏡像對打轟到對面的香蕉，不會回頭絆自己人）
+      S.ev.push({ k: 'peelkick', s: f.i, id: q.id, x: q.x, z: q.z });
+    }
+  }
   if (m.proj && f.t === m.proj.at) {
     const p = m.proj;
     // 集氣：大小最多兩倍、傷害最多 1.6 倍，集滿一定打倒
@@ -685,6 +729,7 @@ function atkStep(S, f, C) {
     if (p.gr) { q.gr = 1; q.bt = 0; q.hl = []; }
     if (p.pierce) { q.pierce = 1; q.hl = []; }
     if (p.lob) { q.lob = 1; q.vy = p.lob.vy; q.g = p.lob.g; q.bt = 0; q.hl = []; }
+    if (p.peel) { q.pl = 1; q.vz = dirZ(H) * 14; q.arm = p.peel.arm; }
     if (p.aim) {
       // 打在敵人腳下：r 以內最近的（左右前後加起來算），沒有就落在身前
       let best = null, bd = p.aim.r + 1;
@@ -699,6 +744,13 @@ function atkStep(S, f, C) {
     }
     if (p.look) q.look = p.look;
     if (p.grow) q.gw = p.grow;
+    const addProj = (e) => {
+      if (p.peel) {                                        // 場上香蕉皮上限（超過最舊的消失）
+        const own = S.pr.filter((o) => o.o === f.i && o.pl && o.life > 0);
+        while (own.length >= p.peel.max) { const old = own.shift(); old.life = 0; S.ev.push({ k: 'peelgone', id: old.id, x: old.x, z: old.z }); }
+      }
+      S.pr.push(e);
+    };
     if (p.fan) {
       // 好幾個方向各一支（苦無）：往前那支照 face，往前後的照 fan 的第二格；curl 的每支錯開
       p.fan.forEach(([fx, fz], j) => {
@@ -706,9 +758,9 @@ function atkStep(S, f, C) {
         e.vx = ((p.vx * fx) / 1000 | 0) * f.face; e.vz = (p.vx * fz) / 1000 | 0;
         e.x = f.x + ((f.face * p.x * fx) / 1000 | 0); e.z = f.z + ((p.x * fz) / 1000 | 0);
         if (p.curl) e.cu = j;
-        S.pr.push(e);
+        addProj(e);
       });
-    } else S.pr.push(q);
+    } else addProj(q);
     S.ev.push({ k: 'proj', s: f.i, n: f.ext, big, gr: p.gr ? 1 : 0, lob: p.lob ? 1 : 0, aim: p.aim ? 1 : 0, pierce: p.pierce ? 1 : 0, x: q.x, z: q.z });
     f.chg = 0;
   }
@@ -858,6 +910,7 @@ function land(S, f) {
   }
   if (f.act === 'atk') {
     const m = movesOf(f)[f.mv];
+    if (m.thenLand) { f.vx = 0; f.vz = 0; startMove(S, f, movesOf(f)[m.thenLand]); return; }   // 流星墜、天外流星墜：落地直接接砸地段
     // 跳上去的必殺：打中落地快（land），揮空或被擋慢一點（landW）
     setAct(f, 'land'); f.lag = m.air ? 3 : f.con === 1 ? (m.land || 4) : (m.landW || m.land || 4); f.mv = ''; f.vx = 0; f.vz = 0;
     return;
