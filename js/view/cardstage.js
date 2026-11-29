@@ -104,7 +104,7 @@ export class CardStage {
       for (const k in target) s.pose[k] += (target[k] - s.pose[k]) * 0.3;
       m.root.visible = true;
       applyPose(m, s.pose);
-      showProps(m, s.pose, this.clock + side);
+      showProps(m, s.pose, this.clock + side, false, side ? -1 : 1);
       const face = side ? -1 : 1;                               // 兩邊都面向中間
       m.root.scale.set(face, 1, 1);
       m.root.rotation.y = -0.55 * face;

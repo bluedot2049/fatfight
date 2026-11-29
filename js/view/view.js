@@ -1116,7 +1116,7 @@ export class View {
       if (v.fxT % 3 === 0) this.fx.flame(w.x, w.y + 0.04, w.z, 0.13 * fl, 0, 0.55, 0.35);
     } else if (v.palm) v.palm.visible = false;
     const cw = v.model.props?.cw, was = cw?.visible;
-    showProps(v.model, v.pose, this.clock + p.i, !!p.ik);
+    showProps(v.model, v.pose, this.clock + p.i, !!p.ik, p.face);
     if (cw && was !== undefined && was !== cw.visible && v.model.root.visible) {   // 烏鴉飛走、飛回來：掉幾根羽毛
       const w = at(J.upper, -0.33, 0.3, 0.02);
       for (let i = 0; i < 5; i++) this.fx.speck(w.x, w.y, '#2a2430', 1.4, w.z, 4, 1.2);

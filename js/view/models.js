@@ -642,9 +642,7 @@ export function stanceProps(model, base) {
     const kh = kit(h);
     kh.ball(0.05, C, 0, 0, 0);                                                            // 頭
     kh.cone(0.02, 0.075, LEG, 0, -0.005, 0.07, { rx: Math.PI / 2, line: false });         // 嘴
-    g.position.set(-0.4, 0.035, 0.04);                                                    // 腳踩在近手臂頂上（肩膀），身體貼著上身的外側
-    g.scale.setScalar(1.1);
-    g.rotation.y = -0.2;                                                                  // 朝對手、側面給鏡頭
+    g.scale.setScalar(1.1);                                                               // 位置在 showProps 照面向擺
     P.cw = g;
     P.cwHead = h;
     model.J.upper.add(g);
@@ -652,15 +650,20 @@ export function stanceProps(model, base) {
   model.props = P;
   return P;
 }
-// 照這幀的姿勢開關（出招、被打的時候收起來）；烏鴉偶爾轉頭看鏡頭、歪頭
-export function showProps(model, pose, clock, hold = false) {
+// 照這幀的姿勢開關（出招、被打的時候收起來）；烏鴉偶爾轉頭、歪頭
+// face：模型往左是整隻鏡像（root.scale.x = -1），近遠兩邊會跟著換。烏鴉固定停在爛熊的右肩：
+// 面向右時右肩是靠鏡頭那邊（近肩），面向左時換到遠肩（被頭擋掉大半），兩個方向看起來不一樣
+export function showProps(model, pose, clock, hold = false, face = 1) {
   const P = model.props;
   if (!P) return;
   if (P.kn) P.kn.visible = pose.kn > 0.4 && !hold;
   if (P.cw) {
     P.cw.visible = pose.cw > 0.4;
+    const s = face < 0 ? 1 : -1;                                                          // 近肩 -x、遠肩 +x
+    P.cw.position.set(0.4 * s, 0.035, 0.04);                                              // 腳踩在手臂頂上（肩膀），身體貼著上身的外側
+    P.cw.rotation.y = 0.2 * s;                                                            // 朝對手、稍微往外轉
     const k = Math.sin(clock * 1.3) > 0.7 ? 1 : 0;
-    P.cwHead.rotation.set(0, -0.9 * k, 0.25 * Math.sin(clock * 9) * k);
+    P.cwHead.rotation.set(0, (s < 0 ? -0.9 : 0.6) * k, 0.25 * Math.sin(clock * 9) * k);   // 近肩轉頭看鏡頭、遠肩往外看
   }
 }
 

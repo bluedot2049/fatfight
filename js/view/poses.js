@@ -404,9 +404,9 @@ export function poseOf(f, clock) {
   switch (f.act) {
     case 'stand': p = standPose(f, clock); break;
     case 'walk': {
-      // 走路帶著一半的站姿（手、頭、歪的方向），火照樣托著
+      // 走路帶著一半的站姿（手、頭、歪的方向），火照樣托著；拿苦無的近手照站姿張開（拳頭貼肚子的話刀根會插進去）
       const s = Math.sin((f.x + f.z) / 120), st = rest(f), h = mix(ZERO, st, 0.5);
-      p = over(h, { lean: h.lean + BASE.walk.lean, by: 0.03 * Math.abs(s), lN: h.lN + 0.6 * s, lF: h.lF - 0.6 * s, aN: h.aN + 0.3 * s, aF: h.aF - 0.3 * s, spin: h.spin + (f.ch === 'manatee' ? 0.08 * s : 0), fl: st.fl || 0, tk: st.tk || 0, kn: st.kn || 0, cw: st.cw || 0 });
+      p = over(h, { lean: h.lean + BASE.walk.lean, by: 0.03 * Math.abs(s), lN: h.lN + 0.6 * s, lF: h.lF - 0.6 * s, aN: h.aN + 0.3 * s, aNz: st.kn ? st.aNz : h.aNz, aF: h.aF - 0.3 * s, spin: h.spin + (f.ch === 'manatee' ? 0.08 * s : 0), fl: st.fl || 0, tk: st.tk || 0, kn: st.kn || 0, cw: st.cw || 0 });
       break;
     }
     case 'run': { const s = Math.sin(f.x / 90); p = over(BASE.run, { by: 0.06 * Math.abs(s), lN: 1.0 * s, lF: -1.0 * s }); break; }
