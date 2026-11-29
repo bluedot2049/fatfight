@@ -475,7 +475,7 @@ KIT.gorilla = {
   },
   cue: {
     meteorS: { start(t) { boom(t, 0.85); tone(t, 0.32, 95, 32, 0.7); noise(t, 0.25, 360, 0.7, 0.42, 'lowpass', 100); } },
-    skyfallS: { start(t) { via(HALL, () => { boom(t, 1.1); tone(t, 0.55, 85, 28, 0.85); noise(t, 0.45, 420, 0.6, 0.5, 'lowpass', 90); tone(t + 0.02, 0.35, 1180, 520, 0.12, 'triangle'); }); } },
+    skyfallS: { start(t) { boom(t, 1.1); tone(t, 0.55, 85, 28, 0.85); noise(t, 0.45, 420, 0.6, 0.5, 'lowpass', 90); tone(t + 0.02, 0.35, 1180, 520, 0.12, 'triangle'); } },   // 回音靠超必殺最後一下的 hit 送（route 的 hall），HALL 只是設定不是節點
   },
   shot(t) { tone(t, 0.1, 360, 740, 0.16, 'triangle'); noise(t, 0.08, 1500, 1.4, 0.14); },
   super(t) {
@@ -1078,6 +1078,7 @@ const ECHO = { slam: 0.4, fork: 0.2, pillar: 0.4, hit: 0.25, explode: 0.5, erupt
 const VERB = { taunt: 0.35, slam: 0.5, fork: 0.35, super: 0.9, explode: 0.6, erupt: 0.4, whoosh: 0.35, cue: 0.5, hit: 0.3, voice: 0.12, ko: 0.6, entry: 0.5, round: 0.3, fight: 0.4, win: 0.5, lose: 0.6, stage: 0.4, boss: 0.5, rage: 0.5, gong: 0.3, draw: 0.5 };
 
 // play('hit', { big: 1 }, 偏左偏右)。舊的寫法 play('beep', 1) 也收
+const bad = new Set();   // 出過錯的聲音（只記一次）
 export function play(name, arg = {}, pan = 0) {
   if (!ctx || ctx.state !== 'running' || !SND[name]) return;
   if (name === 'beep' && typeof arg !== 'object') { name = arg ? 'ok' : 'move'; arg = {}; }
@@ -1086,7 +1087,8 @@ export function play(name, arg = {}, pan = 0) {
   // 大招回音：超必殺的蓄力和轟、念超必殺的名字、超必殺最後一下
   const hall = name === 'grunt' && a.die ? 1 : name === 'super' ? 0.55 : name === 'voice' && a.su ? 0.8 : name === 'hit' && a.big && a.kind === 'su' ? 0.5 : 0;
   route(pan, (ECHO[name] || 0) * (small ? 0 : 1), (VERB[name] || 0) * (small ? (power ? 0.4 : 0) : 1), hall);
-  SND[name](a);
+  // 一個聲音寫錯只少那一聲：例外不往外丟（丟出去主迴圈就停了，整個畫面卡死；2026-11-29 劉猩大招落地那聲）
+  try { SND[name](a); } catch (err) { if (!bad.has(name + (a.ch || ''))) { bad.add(name + (a.ch || '')); console.error('音效出錯', name, a.ch || '', a.id || '', err); } }
 }
 
 // 對戰事件 → 音效。pan：這件事在畫面的左邊還是右邊；S 拿來查是哪隻角色（必殺、超必殺每隻聲音不一樣）
