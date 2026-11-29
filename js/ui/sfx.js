@@ -465,28 +465,43 @@ KIT.bear = {
     else { clink(t, 0.6, 1600); noise(t, 0.04, 3800, 2, 0.25); }
   },
 };
-// 劉猩：大猩猩捶胸的悶鼓、破星重拳的厚爆、流星墜與天外流星墜的呼嘯與轟地、星蕉陷阱的俐落一甩
+// 劉猩（核汙染）：捶胸的悶鼓、光束前搖的充能嗡聲＋噴出去的滋滋轟、熔毀重拳的厚爆、落塵墜和末日核墜的核爆（悶轟＋長長的低吼＋計數器狂跳）
+const geiger = (t, dur, n, p = 1) => { for (let i = 0; i < n; i++) noise(t + Math.random() * dur, 0.003, 3600, 2.5, 0.2 * p, 'highpass'); };
 KIT.gorilla = {
   sp: {
-    banana(t) { tone(t, 0.12, 320, 760, 0.18, 'triangle'); noise(t, 0.1, 1400, 1.3, 0.18, 'bandpass', 2600); },
-    meteor(t) { tone(t, 0.16, 140, 420, 0.28, 'triangle'); noise(t, 0.28, 700, 1.1, 0.24, 'bandpass', 2400); tone(t + 0.06, 0.18, 880, 1320, 0.07, 'sine'); },
-    starpunch(t) { rumble(t, 0.25, 0.4, 90); tone(t + 0.14, 0.24, 150, 45, 0.6); noise(t + 0.14, 0.22, 600, 0.9, 0.38, 'bandpass', 1800); },
-    starup(t) { tone(t, 0.22, 160, 620, 0.32, 'triangle'); noise(t, 0.24, 900, 1.2, 0.26, 'bandpass', 3000); tone(t + 0.05, 0.2, 990, 1480, 0.08, 'sine'); },
+    banana(t) { tone(t, 0.12, 320, 760, 0.18, 'triangle'); noise(t, 0.1, 1400, 1.3, 0.18, 'bandpass', 2600); geiger(t + 0.05, 0.25, 4, 0.6); },
+    // 前搖 0.3 秒：嗡聲往上爬、計數器越跳越快；接著光束噴出去（粗的鋸齒嗡＋滋滋的雜訊，拖一秒）
+    beam(t) {
+      tone(t, 0.32, 70, 420, 0.22, 'sawtooth'); geiger(t, 0.3, 10, 0.8);
+      const b = t + 0.3;
+      via(lp(1800), () => { tone(b, 1.0, 92, 84, 0.42, 'sawtooth', 0.01); tone(b, 1.0, 139, 131, 0.22, 'square', 0.01); });
+      noise(b, 1.0, 2600, 0.7, 0.26, 'bandpass', 1400, 0.01); geiger(b, 0.9, 18, 0.7);
+    },
+    meteor(t) { tone(t, 0.16, 140, 420, 0.28, 'triangle'); noise(t, 0.28, 700, 1.1, 0.24, 'bandpass', 2400); },
+    nuke(t) { rumble(t, 0.2, 0.4, 90); tone(t + 0.12, 0.24, 150, 45, 0.6); noise(t + 0.12, 0.22, 600, 0.9, 0.38, 'bandpass', 1800); geiger(t + 0.12, 0.2, 6); },
   },
   cue: {
-    meteorS: { start(t) { boom(t, 0.85); tone(t, 0.32, 95, 32, 0.7); noise(t, 0.25, 360, 0.7, 0.42, 'lowpass', 100); } },
-    skyfallS: { start(t) { boom(t, 1.1); tone(t, 0.55, 85, 28, 0.85); noise(t, 0.45, 420, 0.6, 0.5, 'lowpass', 90); tone(t + 0.02, 0.35, 1180, 520, 0.12, 'triangle'); } },   // 回音靠超必殺最後一下的 hit 送（route 的 hall），HALL 只是設定不是節點
+    // 按住接著噴：光束再拖一段
+    beam: { loop(t) { via(lp(1800), () => tone(t, 0.3, 90, 86, 0.36, 'sawtooth', 0.01)); noise(t, 0.3, 2600, 0.7, 0.22, 'bandpass', 1400, 0.01); geiger(t, 0.28, 6, 0.6); } },
+    nukeup: { start(t) { tone(t, 0.22, 160, 620, 0.32, 'triangle'); noise(t, 0.24, 900, 1.2, 0.26, 'bandpass', 3000); geiger(t, 0.2, 6); } },
+    // 小蘑菇雲
+    meteorS: { start(t) { boom(t, 0.85); tone(t, 0.32, 95, 32, 0.7); rumble(t + 0.05, 0.9, 0.35, 70); geiger(t, 0.5, 10, 0.7); } },
+    // 大蘑菇雲：一聲悶到底的轟、接著一長段往上捲的低吼（火球升起來）、計數器狂跳
+    skyfallS: { start(t) {
+      boom(t, 1.25); tone(t, 0.8, 70, 22, 0.95); noise(t, 0.5, 420, 0.6, 0.55, 'lowpass', 90);
+      rumble(t + 0.1, 2.4, 0.6, 85); roar(t + 0.15, 2.0, 1.0); geiger(t + 0.2, 1.6, 40, 0.8);
+    } },
   },
   shot(t) { tone(t, 0.1, 360, 740, 0.16, 'triangle'); noise(t, 0.08, 1500, 1.4, 0.14); },
   super(t) {
     for (let i = 0; i < 3; i++) { tone(t + i * 0.13, 0.11, 130, 52, 0.5); noise(t + i * 0.13, 0.07, 280, 0.9, 0.25, 'lowpass'); }
-    rumble(t, 0.5, 0.5, 75, 1);
+    rumble(t, 0.5, 0.5, 75, 1); geiger(t, 0.5, 14, 0.7);
     const r = t + 0.5;
     boom(r, 0.95); tone(r, 0.45, 240, 880, 0.24, 'sawtooth'); noise(r, 0.6, 900, 0.9, 0.35, 'bandpass', 2800);
   },
   hit(t, big, su) {
-    if (su) { boom(t, 0.9); tone(t, 0.4, 80, 32, 0.7); tone(t + 0.02, 0.22, 1100, 620, 0.1, 'sine'); return; }
-    if (big) { tone(t, 0.28, 110, 38, 0.68); noise(t, 0.18, 460, 0.8, 0.36, 'lowpass'); tone(t + 0.01, 0.14, 980, 540, 0.08, 'triangle'); }
+    if (su) { boom(t, 0.9); tone(t, 0.4, 80, 32, 0.7); geiger(t, 0.3, 12); return; }
+    if (big) { tone(t, 0.28, 110, 38, 0.68); noise(t, 0.18, 460, 0.8, 0.36, 'lowpass'); geiger(t, 0.15, 5, 0.7); }
     else { tone(t, 0.14, 160, 65, 0.45); noise(t, 0.08, 780, 1, 0.22, 'lowpass'); }
   },
 };
@@ -904,6 +919,8 @@ const SND = {
   slip() { const t = ctx.currentTime; tone(t, 0.18, 520, 1680, 0.22, 'sine'); tone(t + 0.14, 0.16, 1400, 340, 0.2, 'triangle'); noise(t + 0.18, 0.12, 340, 0.9, 0.3, 'lowpass'); },   // 香蕉皮滑倒：卡通滑笛＋摔地
   peelkick() { const t = ctx.currentTime; tone(t, 0.12, 240, 960, 0.24, 'triangle'); noise(t, 0.14, 1600, 1.2, 0.26, 'bandpass', 3200); },
   drop() { const t = ctx.currentTime; tone(t, 0.35, 1280, 190, 0.24, 'sine'); noise(t, 0.35, 1800, 1.1, 0.28, 'bandpass', 420); },
+  peelboom() { const t = ctx.currentTime; boom(t, 0.6); geiger(t, 0.35, 10, 0.8); },   // 蕉皮被光束引爆
+  geiger() { geiger(ctx.currentTime, 0.02, 1, 0.5); },   // 地上的輻射蕉皮：有人靠近就滴答（sfxState）
   fury() { const t = ctx.currentTime; tone(t, 0.22, 180, 520, 0.28, 'sawtooth'); tone(t + 0.04, 0.24, 880, 1320, 0.12, 'triangle'); noise(t, 0.2, 1200, 0.9, 0.24, 'bandpass', 2800); },
   fizzle() { const t = ctx.currentTime; noise(t, 0.12, 900, 1, 0.18, 'bandpass', 300); crackle(t, 0.12, 4, 2000, 0.1); },
   // 火球落地、火柱衝上來
@@ -1140,6 +1157,7 @@ export function sfxEvent(e, pan = 0, S = null) {
     case 'peelkick': play('peelkick', e, pan); break;
     case 'drop': play('drop', e, pan); break;
     case 'fury': play('fury', e, pan); break;
+    case 'peelboom': play('peelboom', e, pan); break;
     case 'zap': play('fork', { ...e, ch, id: 'zap' }, pan); break;   // 被動：胖鼠追加的雷（KIT 的 fork 表）
     case 'hide': play('shatter', e, pan); break;                     // 鼻象象皮破掉
     case 'fat': play('block', { ...e, big: 1 }, pan); break;         // 海牛肥肉頂住一下
@@ -1167,7 +1185,7 @@ export function sfxState(S, panOf = () => 0) {
   if (!prev || prev.f > S.f || prev.p.length !== S.p.length) {
     for (const f of S.p) if (!f.gone) BK.wantChar(f.ch);   // 場上的角色：每一招的音檔排進去合成（一隻大約 70 毫秒，分段做）
   }
-  if (!prev || prev.f > S.f || prev.p.length !== S.p.length) prev = { f: S.f, p: S.p.map((f) => ({ act: f.act, mv: f.mv, mp: f.mp, t: f.t, tu: tauntOf(f) })), pr: S.pr.filter((q) => !q.gr).map((q) => q.x) };
+  if (!prev || prev.f > S.f || prev.p.length !== S.p.length) prev = { f: S.f, p: S.p.map((f) => ({ act: f.act, mv: f.mv, mp: f.mp, t: f.t, tu: tauntOf(f) })), pr: S.pr.filter((q) => !q.gr && !q.pl).map((q) => q.x) };
   S.p.forEach((f, i) => {
     const o = prev.p[i], pan = panOf(f.x);
     if (f.act === 'atk' && (o.act !== 'atk' || o.mv !== f.mv)) {
@@ -1191,6 +1209,7 @@ export function sfxState(S, panOf = () => 0) {
     if (f.act === 'atk' && o.act === 'atk' && o.mv === f.mv && KIT[f.ch]?.cue?.[f.mv]) {
       const j = movesOf(f)[f.mv]?.jump?.[0];
       if (j !== undefined && o.t < j && f.t >= j) play('cue', { ch: f.ch, id: f.mv, cue: 'up' }, pan);
+      if (f.t < o.t && KIT[f.ch].cue[f.mv].loop) play('cue', { ch: f.ch, id: f.mv, cue: 'loop' }, pan);   // 按住接著噴（keep 跳回去）
     }
     if (f.act === 'run' && o.act !== 'run') play('dash', {}, pan);
     if (f.act === 'guard' && o.act !== 'guard' && o.act !== 'block') play('guard', {}, pan);
@@ -1200,9 +1219,16 @@ export function sfxState(S, panOf = () => 0) {
     if (tu >= 0) (stanceOf(f.ch).mark || []).forEach((m, k) => { if (o.tu < m && tu >= m) play('taunt', { ch: f.ch, k }, pan); });
     o.act = f.act; o.mv = f.mv; o.mp = f.mp; o.t = f.t; o.tu = tu;
   });
-  const flying = S.pr.filter((q) => !q.gr);          // 地裂炸開、散掉有自己的聲音，不算泡泡破掉
+  const flying = S.pr.filter((q) => !q.gr && !q.pl);  // 地裂炸開、散掉，香蕉皮被踩掉、炸掉都有自己的聲音，不算泡泡破掉
   if (flying.length < prev.pr.length && S.ph === 'fight') play('pop', {}, panOf(prev.pr[0]));
   prev.pr = flying.map((q) => q.x);
+  // 地上的輻射蕉皮：有人走近就像蓋格計數器滴答，越近越密（1.6 公尺外不響）
+  if (S.ph === 'fight') for (const q of S.pr) {
+    if (q.pl !== 2 || q.life <= 0) continue;
+    let near = 1600;
+    for (const f of S.p) if (!f.gone && f.hp > 0) near = Math.min(near, Math.abs(f.x - q.x) + (Math.abs(f.z - q.z) >> 1));
+    if (Math.random() < ((1600 - near) / 1600) * 0.45) play('geiger', {}, panOf(q.x));
+  }
   prev.f = S.f;
 }
 

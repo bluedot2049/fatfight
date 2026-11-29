@@ -321,10 +321,11 @@ Object.assign(ATK, {
     sC: { w: { aN: 2.4, aF: 2.3, lean: -0.15 }, s: { aN: 0.8, aF: 0.8, lean: 0.32, bend: 0.22, sq: -0.08 } },             // 雙拳捶
     belly: { w: { lean: 0.35, sq: -0.15 }, s: { lean: 1.25, by: 0.28, aN: 1.1, aF: 1.1, aNz: 0.3, aFz: 0.3, head: -0.55, lN: -0.4, lF: -0.4 } },   // 猿猴滑撲
     toss: { w: { aF: 2.3, lean: -0.18, spin: -0.35 }, s: { aF: 0.75, lean: 0.25, spin: 0.35, aN: -0.3 } },                // 丟香蕉皮
-    starpunch: { w: { aF: -1.1, aFz: 0.35, aN: 1.1, spin: -0.65, lean: 0.18, sq: -0.16, head: 0.08 }, s: { aF: 2.0, aN: -0.8, spin: 0.65, lean: 0.38, bend: 0.2, bz: 0.16, sq: 0.08 } },   // 破星重拳：大蓄力右拳轟出
+    starpunch: { w: { aF: -1.1, aFz: 0.35, aN: 1.1, spin: -0.65, lean: 0.18, sq: -0.16, head: 0.08 }, s: { aF: 2.0, aN: -0.8, spin: 0.65, lean: 0.38, bend: 0.2, bz: 0.16, sq: 0.08 } },   // 熔毀重拳：往前衝一拳
     meteor: { w: { sq: -0.22, aN: 0.4, aF: 0.4 }, s: { aN: 2.75, aF: 2.75, aNz: 0.25, aFz: 0.25, lean: 0.55, lN: 0.85, lF: 0.65, sq: 0.08 } },                                             // 流星墜：雙拳高舉撲下
     meteorS: { w: { aN: 2.6, aF: 2.6, lean: -0.15 }, s: { aN: 1.0, aF: 1.0, aNz: 0.4, aFz: 0.4, lean: 0.6, bend: 0.38, sq: -0.26, by: -0.04, head: 0.25 } },                               // 流星墜落地雙拳砸地
-    starup: UPPER,                                                                                                                                                                           // 昇星拳：對空重上鉤
+    starup: UPPER,                                                                                                                                                                           // 熔毀重拳打中接的上鉤拳
+    beam: { w: { head: -0.32, lean: -0.2, bend: -0.16, aN: 0.5, aF: 0.5, aNz: 0.9, aFz: 0.9, sq: 0.1 }, s: { head: 0.22, lean: 0.3, bend: 0.14, aN: 0.15, aF: 0.15, aNz: 0.75, aFz: 0.75, sq: -0.08, lN: 0.3, lF: -0.3 } },   // 核汙吐息：吸氣挺胸（背上一節節亮）→ 往前探頭噴
     skyfall: { w: { aN: 1.8, aF: 1.8, aNz: -0.5, aFz: -0.5, head: -0.5, sq: 0.12 }, s: { aN: 2.9, aF: 2.9, lean: 1.05, lN: -0.4, lF: -0.4, sq: 0.18 } },                                    // 天外流星墜：捶胸衝天→化身流星俯衝
     skyfallS: { w: { aN: 2.8, aF: 2.8, lean: -0.2, head: -0.3 }, s: { aN: 0.9, aF: 0.9, aNz: 0.6, aFz: 0.6, lean: 0.68, bend: 0.42, sq: -0.3, by: -0.05, head: 0.3 } },                    // 天外流星墜砸地狂轟
   },

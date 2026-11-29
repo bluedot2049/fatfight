@@ -404,11 +404,23 @@ function crackHits(S, q) {
   }
 }
 
-// 香蕉皮陷阱（劉猩）：落地後任何人（含自己）踩到都會順著原本移動的方向滑倒，方便接招；被重拳／流星墜轟飛時在半空也會絆倒敵人
+// 香蕉皮陷阱（劉猩）：落地後任何人（含自己）踩到都會順著原本移動的方向滑倒，方便接招；
+// 剛丟出去還在半空的不絆人（陷阱要先落地），被轟飛的（kick）在半空會絆敵人；被光束點到的（pl 3）就地炸開一圈
 function peelHit(S, q) {
   const own = S.p[q.o], P = movesOf(own)[q.mv]?.proj?.peel;
   if (!P) return;
+  if (q.pl === 3) {
+    const B = P.boom;
+    for (const d of S.p) {
+      if (d.team === q.team || !hittable(d)) continue;
+      if (Math.abs(d.x - q.x) > B.r + (CHARS[d.ch].w >> 1) || Math.abs(d.z - q.z) > B.zr || d.y > B.h) continue;
+      applyHit(S, own, d, B, 'sp', q.x, true);
+    }
+    q.life = 0;
+    return;
+  }
   const fly = q.pl === 1;
+  if (fly && !q.kick) return;
   if (!fly && q.arm > 0) return;
   for (const d of S.p) {
     if (fly && d.team === q.team) continue;              // 剛丟出／轟飛還在半空：只絆敵人；落地後任何人（含自己！）踩到都滑倒

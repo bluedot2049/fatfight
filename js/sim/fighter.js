@@ -644,6 +644,8 @@ function atkStep(S, f, C) {
       return;
     }
   }
+  // 打中才接（劉猩熔毀重拳）：到 link.at 幀前打中過人（被擋不算）就換成 link.to 那招，自動兩段
+  if (m.link && f.t === m.link.at && f.con === 1) { startMove(S, f, movesOf(f)[m.link.to]); return; }
   if (m.it && f.t === m.it.at) itemAct(S, f, m);
   if (m.flip === f.t) f.face = -f.face;              // 鑽過去之後回頭
   // 長長臘腸咬到人：頭跟著咬到的那個（被咬退一點也咬得到下一口）
@@ -697,12 +699,19 @@ function atkStep(S, f, C) {
     f.air = 1; f.vx = ((tx - f.x) / n) | 0; f.vz = ((tz - f.z) / n) | 0; f.vy = m.drop.vy;
     S.ev.push({ k: 'drop', s: f.i, x: tx, z: tz });
   }
-  // 香蕉皮連動：破星重拳高速往前轟飛、流星墜把附近香蕉震起往前彈、超必殺把全場香蕉往外震飛
-  if (m.peelAct && f.t === m.peelAct.at) {
-    const A = m.peelAct;
+  // 香蕉皮連動：熔毀重拳往前轟飛、落塵墜把附近的震起往前彈、超必殺全場往外震飛（飛出去撞到敵人滑倒）；
+  // 核汙吐息光束掃到的就地引爆（burn：on 那幾幀每幀都看）
+  const A = m.peelAct;
+  if (A && (A.on ? f.t >= A.on[0] && f.t <= A.on[1] : f.t === A.at)) {
     for (const q of S.pr) {
       if (q.pl !== 2 || q.life <= 0) continue;
       const dx = q.x - f.x, dz = q.z - f.z;
+      if (A.mode === 'burn') {
+        if (dx * f.face < 0 || dx * f.face > A.r || Math.abs(dz - (m.aim ? f.az : 0)) > A.zr) continue;
+        q.pl = 3; q.team = f.team; q.o = f.i;
+        S.ev.push({ k: 'peelboom', s: f.i, id: q.id, x: q.x, z: q.z });
+        continue;
+      }
       if (A.mode === 'blast') {
         if (dx * f.face < -200 || dx * f.face > A.r || Math.abs(dz) > A.zr) continue;
         q.pl = 1; q.fast = 1; q.vx = f.face * A.vx; q.vy = A.vy; q.vz = 0; q.g = 3; q.y = 140; q.arm = 0;
@@ -711,7 +720,7 @@ function atkStep(S, f, C) {
         const dir = A.mode === 'scatter' ? (dx >= 0 ? 1 : -1) : f.face;
         q.pl = 1; q.fast = 1; q.vx = dir * A.vx; q.vy = A.vy; q.vz = A.mode === 'scatter' ? (dz >= 0 ? 14 : -14) : 0; q.g = 4; q.y = 120; q.arm = 0;
       }
-      q.team = f.team; q.o = f.i;                          // 誰轟飛的就算誰的（鏡像對打轟到對面的香蕉，不會回頭絆自己人）
+      q.team = f.team; q.o = f.i; q.kick = 1;              // 誰轟飛的就算誰的（鏡像對打轟到對面的香蕉，不會回頭絆自己人）；轟飛的在半空才絆人
       S.ev.push({ k: 'peelkick', s: f.i, id: q.id, x: q.x, z: q.z });
     }
   }
@@ -778,7 +787,7 @@ function atkStep(S, f, C) {
       }
     }
   }
-  if (m.quake && m.quake.includes(f.t)) S.ev.push({ k: 'quake', s: f.i, x: f.x, z: f.z, t: f.t, r: m.charge && !m.proj ? 100 + ((f.chg * 50) / m.charge.max | 0) : 100 });   // r：集氣的踩地圈多大（畫面用）
+  if (m.quake && m.quake.includes(f.t)) S.ev.push({ k: 'quake', s: f.i, id: f.mv, x: f.x, z: f.z, t: f.t, r: m.charge && !m.proj ? 100 + ((f.chg * 50) / m.charge.max | 0) : 100 });   // r：集氣的踩地圈多大（畫面用）
   // 瞬移、念力丟（小灰人）：都找最近的敵人（左右前後加起來算）
   if ((m.warp && f.t === m.warp.at) || (m.tk && f.t === m.tk.at)) {
     let o = null, bd = 1e9;

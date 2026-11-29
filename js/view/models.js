@@ -591,9 +591,9 @@ export function recolor(root, ch) {
 }
 
 const MAKE = { manatee: buildManatee, marmot: buildMarmot, elephant: buildElephant, penguin: buildPenguin, dog: buildDog, bear: buildBear, gorilla: buildGorilla, sealion: buildSealion, hammer: buildHammer, squid: buildSquid, frog: buildFrog, mushroom: buildMushroom, moss: buildMoss, dwarf: buildDwarf, ...FOREST, ...MOON };
-// 香蕉皮（劉猩的陷阱）：三片張開的金黃色蕉皮＋頂端褐色蒂頭
+// 香蕉皮（劉猩的陷阱）：三片張開的蕉皮＋頂端褐色蒂頭，輻射過的黃綠色
 export function bananaMesh() {
-  const g = new THREE.Group(), Y = '#f7d038', IN = '#fff2b0', STEM = '#5c3b1e';
+  const g = new THREE.Group(), Y = '#e4e83a', IN = '#d6ff7a', STEM = '#4a3a1e';   // 有點變異的黃綠、裡面透毒綠的光
   const k = kit(g);
   k.caps(0.032, 0.07, STEM, 0, 0.15, 0, { rz: 0.18 });
   for (let i = 0; i < 3; i++) {

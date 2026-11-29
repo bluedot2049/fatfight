@@ -534,6 +534,8 @@ export class View {
         this.fx.groundRing(x, z, '#d8c8a8', 2.8 * r, 0.45); this.fx.groundRing(x, z, c, 1.4 * r, 0.3); this.fx.wave(x, z, c, 2.6 * r, 0.4);
         this.fx.dust(x, 0, (14 * r) | 0, '#5a4a38', z); this.fx.shards(x, 0.1, ROCK, (10 * r) | 0, 4, z);
         this.shake = Math.max(this.shake, 0.1 * r); this.punch = Math.max(this.punch, 0.3 * r);
+        if (e.id === 'meteorS') { this.fx.nuke(x, z, 0.6, c); this.shake = Math.max(this.shake, 0.16); }            // 劉猩落塵墜：小蘑菇雲
+        else if (e.id === 'skyfallS' && e.t <= 2) { this.fx.nuke(x, z, 1.2, c); this.shake = Math.max(this.shake, 0.4); this.punch = Math.max(this.punch, 0.8); }   // 末日核墜：大蘑菇雲
         if (S.p[e.s]?.mv === 'kingT') {                 // 象王風車踩地甩人：再大一圈、往外的光、鏡頭推更近
           this.fx.wave(x, z, c, 5, 0.55); this.fx.groundRing(x, z, HOT, 3.6, 0.5); this.fx.rays(x, 0.9, c, 3.5, z, 0.3);
           this.fx.shards(x, 0.2, ROCK, 14, 6, z); this.shake = Math.max(this.shake, 0.16); this.punch = Math.max(this.punch, 0.55);
@@ -570,12 +572,13 @@ export class View {
       case 'crow': this.fx.shards(e.x * U, 1.0, '#2a2430', 8, 2.5, z); this.fx.glow(e.x * U, 1.0, '#9b6cff', 0.8, z, 0.2); break;   // 烏鴉從對手背後飛來（出發的地方掉幾根羽毛）
       case 'slip': {                                       // 香蕉皮滑倒：香蕉碎片＋星光＋煙塵
         const x = e.x * U;
-        this.fx.shards(x, 0.25, '#f7d038', 10, 4.2, z); this.fx.shards(x, 0.35, '#3ee082', 6, 3.2, z);
+        this.fx.shards(x, 0.25, '#e4e83a', 10, 4.2, z); this.fx.shards(x, 0.35, '#a6f03c', 6, 3.2, z);
         this.fx.shock(x, 0.25, '#fff099', 1.4, z, 0.22); this.fx.dust(x, 0, 7, null, z);
         break;
       }
-      case 'peelland': this.fx.dust(e.x * U, 0, 3, null, z); this.fx.groundRing(e.x * U, z, '#f7d038', 0.7, 0.22); break;
-      case 'peelkick': this.fx.shock(e.x * U, 0.22, '#3ee082', 1.5, z, 0.24); this.fx.flare(e.x * U, 0.25, '#f7d038', 2.2, z, 0.2); break;
+      case 'peelland': this.fx.dust(e.x * U, 0, 3, null, z); this.fx.groundRing(e.x * U, z, '#a6f03c', 0.7, 0.22); break;
+      case 'peelboom': this.fx.nuke(e.x * U, z, 0.32, '#a6f03c'); this.shake = Math.max(this.shake, 0.08); break;   // 蕉皮被光束引爆：一朵小小的蘑菇雲
+      case 'peelkick': this.fx.shock(e.x * U, 0.22, '#a6f03c', 1.5, z, 0.24); this.fx.flare(e.x * U, 0.25, '#e4e83a', 2.2, z, 0.2); break;
       case 'drop': {                                       // 天外流星墜鎖定落點：地上亮星陣＋天降翡翠光柱
         const x = e.x * U, c = col(e.s);
         this.fx.groundRing(x, z, c, 3.4, 0.45); this.fx.groundRing(x, z, HOT, 1.8, 0.35);
@@ -964,11 +967,11 @@ export class View {
       if (q.pl === 2) {                                  // 躺在地上：微微晃＋偶爾冒星點方便辨識
         m.position.y = 0.02;
         m.rotation.set(0, q.id * 1.1 + 0.06 * Math.sin(this.clock * 4 + q.id), 0);
-        if (q.t % 18 === 0) this.fx.speck(x + (Math.random() - 0.5) * 0.2, 0.12, '#3ee082', 0.25, z, -1.2, 0.6);
+        if (q.t % 12 === 0) this.fx.speck(x + (Math.random() - 0.5) * 0.2, 0.12, '#a6f03c', 0.25, z, -1.2, 0.6);   // 輻射：一直冒毒綠的小光點
       } else {                                           // 飛在空中（丟出或被重拳轟飛）：翻滾＋拖星光
         m.rotation.set(q.t * 0.32, Math.atan2(-(q.vz || 0), q.vx || 1), q.t * 0.45);
-        if (q.fast && q.t % 2 === 0) this.fx.trail(x - Math.sign(q.vx || 1) * 0.15, y, '#3ee082', 0.9, z, 0.08);
-        else if (q.t % 4 === 0) this.fx.speck(x, y, '#f7d038', 0.4, z, 0);
+        if (q.fast && q.t % 2 === 0) this.fx.trail(x - Math.sign(q.vx || 1) * 0.15, y, '#a6f03c', 0.9, z, 0.08);
+        else if (q.t % 4 === 0) this.fx.speck(x, y, '#e4e83a', 0.4, z, 0);
       }
       return;
     }
@@ -1061,18 +1064,42 @@ export class View {
       if (v.fxT % 10 === 0) this.fx.speck(x + (Math.random() - 0.5) * 0.5, by(), '#fff099', 0.6, z, -1.8, 0.7);
     }
   }
-  // 劉猩：破星重拳集氣時拳頭冒翡翠星光；流星墜／天外流星墜俯衝時拖出流星尾光
+  // 劉猩（核汙染）：核汙吐息前搖時銀背從腰往肩膀一節一節亮起、接著從嘴噴出一條光束（白芯＋毒綠外圈，照 az 往前後擺）；
+  // 臨界滿了銀背一直發光；熔毀重拳上鉤、落塵墜、末日核墜俯衝拖毒綠的尾光
   gorillaFx(S, p, v, m, C) {
-    if (p.ch !== 'gorilla' || !m) return;
-    const id = m.id, x = p.x * U, y = p.y * U, z = p.z * U, c = C.pal?.[0] || C.color;
-    if (id === 'starpunch' && p.chg > 0 && v.fxT % 2 === 0) {
-      const k = p.chg / m.charge.max;
-      this.fx.glow(x - p.face * 0.25, y + 0.85, c, 0.5 + k * 1.1, z, 0.14);
-      this.fx.motes(x - p.face * 0.25, y + 0.85, k > 0.8 ? '#fff4a0' : c, 2, z, 0.4);
+    if (p.ch !== 'gorilla') return;
+    const J = v.model.J, x = p.x * U, y = p.y * U, z = p.z * U, c = C.pal?.[0] || C.color;
+    const at = (j, a, b, cc) => { v.model.root.updateMatrixWorld(true); return j.localToWorld(PALM.set(a, b, cc)); };
+    const P = C.pas, full = P && P.k === 'fury' && (p.pv < 0 || p.pv >= P.max);
+    if (full && v.fxT % 3 === 0) { const w = at(J.upper, 0, 0.12, -0.36); this.fx.glow(w.x, w.y, c, 0.8 + Math.random() * 0.3, w.z, 0.14); }
+    if (!m) return;
+    const id = m.id;
+    if (id === 'beam' && m.hits.length) {
+      const a0 = m.hits[0].on[0], a1 = m.hits[m.hits.length - 1].on[1] + 1;
+      if (p.t < a0) {                                    // 前搖：背上五節，照前搖走到哪亮到哪
+        const n = Math.ceil((p.t / a0) * 5);
+        for (let i = 0; i < n; i++) {
+          const w = i < 2 ? at(J.body, 0, 0.42 + i * 0.12, -0.34) : at(J.upper, 0, -0.05 + (i - 2) * 0.15, -0.36);
+          this.fx.glow(w.x, w.y, i === n - 1 ? '#f4ffd0' : c, 0.32 + i * 0.07, w.z, 0.07);
+        }
+        if (v.fxT % 2 === 0) { const h = at(J.head, 0, -0.1, 0.3); this.fx.motes(h.x, h.y, c, 1, h.z, 0.3); }
+      } else if (p.t <= a1) {                            // 光束：嘴到中距離，沒有飛行時間
+        const h = at(J.head, 0, -0.1, 0.32), hx = h.x, hy = h.y, hz = h.z;
+        const ex = x + p.face * m.hits[0].box[2] * U, ey = 0.78, ez = z + (p.az || 0) * U;
+        const fl = 0.85 + Math.random() * 0.3;
+        this.fx.swipe(hx, hy, hz, ex, ey, ez, c, 0.62 * fl, 0.09);
+        this.fx.swipe(hx, hy, hz, ex, ey, ez, '#fbffe8', 0.24 * fl, 0.06);
+        this.fx.glow(hx, hy, c, 0.9 * fl, hz, 0.08); this.fx.glow(ex, ey, c, 1.3 * fl, ez, 0.1);
+        if (v.fxT % 2 === 0) for (let i = 0; i < 3; i++) { const u = Math.random(); this.fx.speck(hx + (ex - hx) * u, hy + (ey - hy) * u, i % 2 ? c : '#fbffe8', 1.4, hz + (ez - hz) * u, -1.5); }
+        if (v.fxT % 3 === 0) this.fx.dust(ex, 0, 1, '#4a5230', ez);
+        for (let i = 0; i < 5; i++) { const w = i < 2 ? at(J.body, 0, 0.42 + i * 0.12, -0.34) : at(J.upper, 0, -0.05 + (i - 2) * 0.15, -0.36); if (v.fxT % 2 === i % 2) this.fx.glow(w.x, w.y, c, 0.4, w.z, 0.06); }
+      }
     }
+    if (id === 'nukeup' && p.air && v.fxT % 2 === 0) this.fx.trail(x, y + 0.9, c, 1.2, z, 0.14);
     if ((id === 'meteor' || id === 'skyfall') && p.air && p.vy < 0 && v.fxT % 2 === 0) {
-      this.fx.trail(x, y + 0.7, c, id === 'skyfall' ? 1.8 : 1.1, z, 0.14);
-      this.fx.speck(x + (Math.random() - 0.5) * 0.4, y + 0.9, '#fff4a0', 1.0, z, -2.0, 0.8);
+      this.fx.trail(x, y + 0.7, c, id === 'skyfall' ? 2.2 : 1.1, z, id === 'skyfall' ? 0.22 : 0.14);
+      this.fx.speck(x + (Math.random() - 0.5) * 0.4, y + 0.9, '#f4ffd0', 1.0, z, -2.0, 0.8);
+      if (id === 'skyfall') this.fx.flame(x, y + 0.6, z, 0.7, -p.vx * U * 4, 0.4, 0.3);
     }
   }
   // 站姿（poses.js STANCE）：企鵝托在鰭上的火；站久了耍帥，招式寫的 mark 那一刻放特效

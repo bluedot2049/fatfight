@@ -181,6 +181,8 @@ const WHITE = '#ffffff';
 // 火的三段顏色：芯、焰、尾。中間的顏色照原本的算法在線性空間裡混，再換回畫面上的顏色
 const FIRE = ['#fff0b0', '#ffa236', '#d8341a'].map((c) => new THREE.Color(c));
 export const VIOLET = ['#f3e8ff', '#b07cff', '#4a1e9a'].map((c) => new THREE.Color(c));   // 紫火（爛熊的修羅護法身）：flame 最後一個參數
+const NUKE = ['#fffbe8', '#ffc24a', '#e0561e'].map((c) => new THREE.Color(c));     // 蘑菇雲的火球：白熱 → 橘 → 紅
+const FALLOUT = ['#efe0b0', '#a2a060', '#46522c'].map((c) => new THREE.Color(c));  // 蘑菇雲的煙：沙黃 → 汙綠 → 暗橄欖（核汙染）
 const enc = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
 function fireColor(o, a, b, t) {
   o.r = enc(a.r + (b.r - a.r) * t); o.g = enc(a.g + (b.g - a.g) * t); o.b = enc(a.b + (b.b - a.b) * t);
@@ -235,6 +237,43 @@ export class FX {
   // 地上的衝擊圈：貼著地板往外擴
   groundRing(x, z, color, size = 2, life = 0.4) {
     this.flat(T.ring, color, x, 0.02, z, life, (o, k) => { o.sx = o.sy = size * (0.15 + 0.85 * (1 - (1 - k) * (1 - k))); o.a = (1 - k) * 0.85; });
+  }
+  // 蘑菇雲（劉猩落塵墜、末日核墜、蕉皮引爆；s 大小）：白閃 → 火球捲上去成柱子 → 頂上翻成一把傘，從白熱變橘再變汙綠的煙慢慢散；
+  // 地上一圈煙裙往外推、毒綠的光點往上飄。每一顆照自己的 d（第幾成才出現）錯開，一朵雲是一次放完的
+  nuke(x, z, s = 1, tint = '#9be23a') {
+    const H = 3.0 * s, R = 1.25 * s, rnd = Math.random;
+    this.sp(T.aura, WHITE, x, 0.8 * s, z + 0.6, 0.45, (o, k) => { o.sx = o.sy = 8 * s * (0.25 + k); o.a = (1 - k) * (1 - k); });
+    this.sp(T.aura, tint, x, 0.5 * s, z + 0.5, 1.1, (o, k) => { o.sx = o.sy = 5 * s * (0.3 + 0.7 * k); o.a = 0.55 * (1 - k); });
+    this.wave(x, z, tint, 7 * s, 0.8); this.wave(x, z, WHITE, 4 * s, 0.5); this.groundRing(x, z, tint, 5 * s, 0.7);
+    const puff = (tex, pal, x0, y0, z0, x1, y1, z1, s0, s1, L, d, a0, mode) => {
+      const o = this.sp(tex, WHITE, x0, y0, z0, L, (o, k) => {
+        if (k < d) { o.a = 0; o.sx = o.sy = 0.001; return; }
+        const u = (k - d) / (1 - d), e = 1 - (1 - u) * (1 - u) * (1 - u);
+        o.x = x0 + (x1 - x0) * e; o.y = y0 + (y1 - y0) * e; o.z = z0 + (z1 - z0) * e;
+        if (u < 0.3) fireColor(o, pal[0], pal[1], u / 0.3); else fireColor(o, pal[1], pal[2], (u - 0.3) / 0.7);
+        o.sx = o.sy = s0 + (s1 - s0) * e; o.rot += 0.004;
+        o.a = a0 * (u < 0.65 ? 1 : (1 - u) / 0.35);
+      });
+      o.rot = rnd() * 6.28; o.mode = mode;
+    };
+    for (let i = 0; i < 14; i++) {                                     // 柱子：從地上一顆顆捲上去
+      const h = (H * (i + 1)) / 14, d = (i / 14) * 0.18;
+      puff(T.disc, FALLOUT, x, 0.1, z, x + (rnd() - 0.5) * 0.35 * s, h, z + 0.05, 0.2 * s, (0.42 + 0.14 * rnd()) * s, 2.3, d, 0.95, 1);
+      if (i % 2 === 0) puff(T.soft, NUKE, x, 0.1, z + 0.1, x + (rnd() - 0.5) * 0.25 * s, h, z + 0.15, 0.3 * s, 0.5 * s, 0.9, d, 0.9, 0);
+    }
+    for (let i = 0; i < 22; i++) {                                     // 傘：在柱頂翻出去一圈、往外捲
+      const a = (i / 22) * 6.28 + rnd() * 0.2, r = R * (0.65 + 0.35 * rnd()), d = 0.12 + rnd() * 0.1;
+      const tx = x + Math.cos(a) * r, ty = H + Math.sin(a) * R * 0.32 + 0.1 * s, tz = z + Math.sin(a) * R * 0.55;
+      puff(T.disc, FALLOUT, x, H * 0.7, z, tx, ty, tz, 0.3 * s, (0.62 + 0.3 * rnd()) * s, 2.7, d, 0.95, 1);
+      if (i % 2) puff(T.soft, NUKE, x, H * 0.7, z + 0.2, x + (tx - x) * 0.6, H + 0.05 * s, z + (tz - z) * 0.6 + 0.2, 0.4 * s, 0.75 * s, 1.1, d, 0.95, 0);
+    }
+    for (let i = 0; i < 5; i++) puff(T.disc, FALLOUT, x, H * 0.8, z, x + (rnd() - 0.5) * R, H + R * 0.42, z + 0.1, 0.3 * s, 0.75 * s, 2.6, 0.18, 0.95, 1);   // 傘頂
+    for (let i = 0; i < 16; i++) {                                     // 地上的煙裙
+      const a = (i / 16) * 6.28;
+      puff(T.disc, FALLOUT, x, 0.1, z, x + Math.cos(a) * R * 2.3, 0.15 + rnd() * 0.3 * s, z + Math.sin(a) * R * 1.3, 0.2 * s, 0.55 * s, 1.7, 0, 0.85, 1);
+    }
+    this.motes(x, H * 0.6, tint, 18, z, R * 1.4);
+    for (let i = 0; i < 14; i++) this.speck(x, 0.3, i % 2 ? tint : '#ffd27a', 5 * s, z, 6, 1.4);
   }
   // 光柱：從腳下往上衝
   pillar(x, z, color, h = 4.5) {
