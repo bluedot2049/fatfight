@@ -63,8 +63,9 @@ export default {
   voice: { f0: 92, size: 0.9, mora: 0.12 },   // 念招式名稱的聲音（js/ui/voice.js）：音高、體型、一拍幾秒；招式的 tai 是台語念法（台羅），沒有的念 yomi（日語）
   say: { in: ['深淵無底我為王', 'tshim1-ian1-bu5-ti2 ngoo2-ui5-ong5'], win: ['深海的重量，汝擔袂起', 'tshim1-hai2-e5-tang7-liong7 li2-tann1-be7-khi2'], lose: ['海……猶未平靜……', 'hai2 iau2-bue7-ping5-tsing7'], laugh: 'ha1 ha1-ha1-ha1-ha1' },   // 戲台上說的話（js/ui/sfx.js 念、hud.js 寫）：in 第一回合出場的詩號、win 勝、lose 敗，[字, 台羅]；laugh 勝了之後的笑（空的不笑）
   // 被動（使用者 2026-11-27）：出招中被打不停招、血照扣；之後 8 秒沒挨打才好。對手先戳一下騙掉
-  // 2026-11-29 跟鼻象的象皮分開：打在肥肉上的人被彈回去（push 滑多遠、stun 幾幀不能動、stop 定格；空中的照 ax ay 彈飛），推回泡泡的距離
-  pas: { k: 'fat', name: '肥肉緩衝', ico: '肥', note: '出招中被打一下不停招，還把人彈開。8 秒沒挨打再生效', cd: 480, push: 640, stun: 16, stop: 6, ax: 16, ay: 30 },
+  // 2026-11-29 跟鼻象的象皮分開：打在肥肉上的人被彈回去（push 滑多遠、stun 幾幀不能動、stop 定格；空中的照 ax ay 彈飛），推回泡泡的距離。
+  // 同一天：只有起手到打出去那段，收招沒有（揮空被抓就是被抓，近戰的反擊不吃虧）
+  pas: { k: 'fat', name: '肥肉緩衝', ico: '肥', note: '出招被打一下不停招，還把人彈開（收招不算）。8 秒沒挨打再生效', cd: 480, push: 640, stun: 16, stop: 6, ax: 16, ay: 30 },
   w: 330, h: 1450, hc: 950,
   walkX: 16, walkZ: 11, run: 44, runZ: 9, jumpV: 150, jumpX: 18, jumpZ: 12, dashV: 102, dashX: 58,
   normals: N, specials: SP, supers: SU,

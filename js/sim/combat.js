@@ -188,8 +188,9 @@ function applyHit(S, a, d, h, kind, fromX, isProj, m = null) {
     const was = d.pv; d.pv = Math.min(PD.max, d.pv + PD.hurt);
     if (was < PD.max && d.pv >= PD.max) S.ev.push({ k: 'pas', s: d.i });
   }
-  // 肥肉緩衝（海牛，被動 fat）：出招中被打不停招、血照扣（打死的那下照常），進冷卻
-  if (PD && PD.k === 'fat' && !d.pv && d.act === 'atk' && d.hp > h.dmg) {
+  // 肥肉緩衝（海牛，被動 fat）：出招中被打不停招、血照扣（打死的那下照常），進冷卻。
+  // 只有起手到打出去那段（最後一下的判定、丟出東西那幀之前）；收招沒有，揮空照樣被抓（使用者 2026-11-29）
+  if (PD && PD.k === 'fat' && !d.pv && dm && d.t <= liveEnd(dm) && d.hp > h.dmg) {
     d.hp -= h.dmg; d.lh = a.i; d.lhT = S.f; d.lhN = d.H.n;
     d.pv = PD.cd; d.stop = 2;
     // 打在肥肉上被彈回去（近身的才彈；飛行道具、自己踩的不算）：出手那招斷掉、往後滑一段、短暫不能動，海牛手上那招接著打
@@ -246,6 +247,15 @@ function cardHit(S, a, d, h, m, isProj, first, hp0) {
   if (T.kmp && hp0 > 0 && d.hp <= 0) a.mp = Math.min(MP, a.mp + T.kmp);                                       // 回魔：打倒一個
   if (T.refund && first && !isProj && m && m.kind === 'sp' && m.mp) a.mp = Math.min(MP, a.mp + ((m.mp * T.refund) / 100 | 0));   // 無限：近身必殺打中退魔
   if (T.crow && h.mv !== 'crow' && ++a.kx.hn >= T.crow) a.kx.hn = crowAt(S, a, CROW) ? 0 : T.crow;            // 鴉群：每打中幾下（烏鴉自己打的不算）
+}
+
+// 一招打得到人的最後一幀（最後一下判定結束、丟出飛行道具或東西那幀）；什麼都沒有的（翻滾、撿東西）＝-1
+function liveEnd(m) {
+  let e = -1;
+  for (const h of m.hits || []) e = Math.max(e, h.on[1]);
+  if (m.proj) e = Math.max(e, m.proj.at);
+  if (m.hurl) e = Math.max(e, m.hurl.at);
+  return e;
 }
 
 // 打飛：a 是打的人（飛出去撞到別人算他的）
