@@ -438,7 +438,7 @@ function peelHit(S, q) {
     d.hp = Math.max(0, d.hp - dmg);
     d.face = -sdir;
     launch(d, sdir, svx, P.slipVy, self ? null : own);
-    d.jug = 0;
+    d.jug = 0; d.slipF = S.f;                            // slipF：哪一幀滑倒的（電腦看這個追打）
     d.stop = 6;
     q.life = 0;
     const PO = charOf(own).pas;

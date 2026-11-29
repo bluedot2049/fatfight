@@ -6,9 +6,9 @@ import { hit, mv, slide } from '../moves.js';
 
 // 普通技：拳重、手略長、偏猛
 const N = {
-  A1: mv('A1', '猩拳', 16, { pose: 'sA', cancel: 1, hits: [hit([4, 6], [80, 520, 620, 1180], 'L', { dmg: 38 })] }),
-  A2: mv('A2', '雙拳捶', 18, { pose: 'sC', cancel: 1, hits: [hit([5, 8], [80, 380, 610, 1120], 'L', { dmg: 40 })] }),
-  A3: mv('A3', '巨猿重錘', 31, { pose: 'sD', cancel: 1, hits: [hit([8, 12], [100, 200, 880, 1150], 'H', { dmg: 76, kd: 1, dvx: 24, dvy: 64 })] }),
+  A1: mv('A1', '猩拳', 16, { pose: 'sA', cancel: 1, hits: [hit([4, 6], [80, 520, 700, 1180], 'L', { dmg: 38 })] }),
+  A2: mv('A2', '雙拳捶', 18, { pose: 'sC', cancel: 1, hits: [hit([5, 8], [80, 380, 680, 1120], 'L', { dmg: 40 })] }),
+  A3: mv('A3', '巨猿重錘', 31, { pose: 'sD', cancel: 1, hits: [hit([8, 12], [100, 200, 950, 1150], 'H', { dmg: 76, kd: 1, dvx: 24, dvy: 64 })] }),
   crA: mv('crA', '蹲拍', 16, { pose: 'crB', cr: 1, cancel: 1, next: 'crB', hits: [hit([5, 7], [80, 0, 640, 320], 'L', { dmg: 34 })] }),
   crB: mv('crB', '蹲重拳', 15, { pose: 'crA', cr: 1, cancel: 1, next: 'crD', vx: [[0, 6], [4, 0]], hits: [hit([4, 6], [80, 220, 600, 720], 'L', { dmg: 32 })] }),
   crD: mv('crD', '雙掌掃地', 34, { pose: 'crD', cr: 1, hits: [hit([8, 11], [80, 0, 900, 280], 'H', { dmg: 62, kd: 1, dvx: 14, dvy: 48 })] }),
@@ -23,14 +23,14 @@ const N = {
 
 // 核汙吐息的光束：從嘴往前直直一條，中距離（企鵝吐火的兩倍長）；跳得過、蹲著躲不掉
 const BEAM = [120, 380, 3000, 1200];
-const ray = (t) => hit([t, t + 1], BEAM, 'S', { dmg: 16, fall: 0, hs: 16, stop: 2, bdef: 4, dvx: 4, zr: 260 });
+const ray = (t) => hit([t, t + 1], BEAM, 'S', { dmg: 20, fall: 0, hs: 16, stop: 2, bdef: 4, dvx: 4, zr: 260 });
 
 const SP = [
   // 輻射蕉皮：丟在身前一公尺多，落地才算（半空不絆人），最多三個。任何人（含自己）踩到都順著移動方向滑倒，衝過來的會滑到劉猩面前吃連段；
   // 被光束照到就地炸開一圈（boom）
   { id: 'banana', name: '輻射蕉皮', yomi: 'hosha banana', tai: 'hok4-sia7 tsio1-phue5', d: 'd', btn: 'A',
     note: '香蕉皮留在地上，最多三個。誰踩到都滑倒，自己也會',
-    m: mv('banana', '輻射蕉皮', 24, { kind: 'sp', mp: 70, pose: 'toss',
+    m: mv('banana', '輻射蕉皮', 24, { kind: 'sp', mp: 50, pose: 'toss',
       proj: { at: 5, x: 260, y: 420, vx: 42, w: 180, h: 120, dmg: 20, fall: 0, life: 900,
         lob: { vy: 12, g: 8 }, look: 'banana',
         peel: { max: 3, arm: 2, r: 240, zr: 400, slipV: 53, slipMax: 66, slipVy: 68, dmg: 20,
@@ -38,10 +38,10 @@ const SP = [
   // 核汙吐息：銀背一節一節亮起（前搖、打得斷）→ 光束直接噴到中距離，沒有飛行時間；按住攻接著噴，上下調前後；光束掃到地上的蕉皮就地引爆
   { id: 'beam', name: '核汙吐息', yomi: 'kakuo toiki', tai: 'hik8-u1 thoo3-sit4', d: 'f', btn: 'A',
     note: '蓄一下直接噴到中距離。長按攻持續、上下調方向，照到香蕉皮會炸',
-    m: mv('beam', '核汙吐息', 48, { kind: 'sp', mp: 150, nogain: 1, pose: 'beam', keep: { at: 34, to: 22, n: 4, mp: 80 }, aim: [10, 900],
+    m: mv('beam', '核汙吐息', 48, { kind: 'sp', mp: 120, nogain: 1, pose: 'beam', keep: { at: 34, to: 22, n: 4, mp: 80 }, aim: [10, 900],
       peelAct: { mode: 'burn', on: [20, 40], r: 3000, zr: 260 },
       hits: [ray(20), ray(24), ray(28), ray(32),
-        hit([37, 39], BEAM, 'S', { dmg: 34, kd: 1, dvx: 30, dvy: 56, stop: 8, bdef: 10, zr: 260 })] }) },
+        hit([37, 39], BEAM, 'S', { dmg: 40, kd: 1, dvx: 30, dvy: 56, stop: 8, bdef: 10, zr: 260 })] }) },
   // 落塵墜：高跳越過蕉皮和低的飛行道具，空中可調前後，落地雙拳砸地冒一朵小蘑菇雲，附近的蕉皮震起往前彈
   { id: 'meteor', name: '落塵墜', yomi: 'rakujin tsui', tai: 'loh8-tin5 tui7', d: 'f', btn: 'J',
     note: '高跳砸地，冒一朵小蘑菇雲。附近的香蕉皮震飛出去',
@@ -52,7 +52,7 @@ const SP = [
     note: '起手霸體往前衝拳，打中自動接上鉤拳衝天',
     m: mv('nuke', '熔毀重拳', 40, { kind: 'sp', mp: 150, pose: 'starpunch', armor: [0, 12],
       vx: [[0, 0], [9, 48], [18, 0]], link: { at: 18, to: 'nukeup' }, peelAct: { at: 11, mode: 'blast', r: 1500, zr: 530, vx: 118, vy: 20 },
-      hits: [hit([11, 15], [120, 260, 1000, 1250], 'S', { dmg: 60, fall: 0, hs: 30, stop: 10, bdef: 50, dvx: 4, zr: 420 })] }) },
+      hits: [hit([11, 15], [120, 260, 1000, 1250], 'S', { dmg: 70, fall: 0, hs: 30, stop: 10, bdef: 50, dvx: 4, zr: 420 })] }) },
 ];
 
 // 末日核墜：定格捶胸怒吼 → 跳到頂鎖定最近的敵人 → 斜斜衝下去砸出一朵大蘑菇雲，全場蕉皮四散；落地連按攻追加狂砸
@@ -70,9 +70,9 @@ const EXTRA = {
     hits: [hit([1, 4], [-1150, 0, 1200, 480], 'S', { dmg: 72, kd: 1, dvx: 24, dvy: 86, bdef: 40, stop: 11, slam: 1, zr: 760 })] }),
   // 熔毀重拳打中接的上鉤拳：原地往上連打三下，最後一下往上打飛
   nukeup: mv('nukeup', '熔毀重拳', 30, { kind: 'sp', sub: 1, pose: 'starup', inv: [0, 8], jump: [3, 12, 126], land: 4, landW: 11, hang: 5,
-    hits: [hit([3, 5], [-100, 200, 560, 1550], 'S', { dmg: 30, fall: 0, carry: 1, stop: 5, hs: 24 }),
-      hit([7, 9], [-100, 200, 560, 1550], 'S', { dmg: 30, fall: 0, carry: 1, stop: 5, hs: 24 }),
-      hit([11, 15], [-100, 250, 620, 1650], 'S', { dmg: 56, kd: 1, dvx: 18, dvy: 108, stop: 12 })] }),
+    hits: [hit([3, 5], [-100, 200, 560, 1550], 'S', { dmg: 34, fall: 0, carry: 1, stop: 5, hs: 24 }),
+      hit([7, 9], [-100, 200, 560, 1550], 'S', { dmg: 34, fall: 0, carry: 1, stop: 5, hs: 24 }),
+      hit([11, 15], [-100, 250, 620, 1650], 'S', { dmg: 62, kd: 1, dvx: 18, dvy: 108, stop: 12 })] }),
   skyfallS: mv('skyfallS', '末日核墜', 48, { kind: 'su', sub: 1, pose: 'skyfallS', inv: [0, 14], quake: [1, 14],
     mash: { at: 22, to: 10, n: 2, mp: 60 },
     peelAct: { at: 1, mode: 'scatter', r: 99999, zr: 99999, vx: 86, vy: 48 },

@@ -481,6 +481,13 @@ function decide(S, f, A) {
     return tw;
   }
 
+  // 對方剛踩到香蕉皮滑倒（還在半空）：衝上去追打，跟露出破綻一樣算
+  if (o.act === 'fall' && o.slipF !== undefined && S.f - o.slipF < 30 && rnd(A) < L.punish) {
+    const s = pickRush(S, f, A, L, K, R, rx, adz, false);
+    if (s) { A.q = cmd(s, tw); return A.q.shift(); }
+    if (inR(RA)) return tell(S, f, A, BA | tw);
+    return tw | zb;
+  }
   // 對方倒地：站開一點等起來
   if (o.act === 'down' || o.act === 'getup' || o.act === 'fall') {
     const want = 900 + (A.lv < 3 ? 600 : 0);

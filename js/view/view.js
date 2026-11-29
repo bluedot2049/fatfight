@@ -7,6 +7,7 @@ import { BUILD, recolor, aimTrunk, kunaiMesh, bananaMesh, stanceProps, showProps
 export { kunaiMesh, bananaMesh };
 import { markOf, isAlt, footMark, placeMark, laneMark, placeLane } from './mark.js';
 import { poseOf, applyPose, ZERO, stanceOf, tauntOf } from './poses.js';
+import { Nuke } from './nuke.js';
 import { FX, starSprite, bubbleMesh, beamMesh, shapeBeam, fireballMesh, ringMesh, soundMesh, VIOLET } from './fx.js';
 import { Stage } from './stage.js';
 import { SeaStage } from './sea.js';
@@ -84,6 +85,7 @@ export class View {
     this.scenes = { arena: this.stage };
     this.sceneName = 'arena';
     this.fx = new FX(this.scene);
+    this.clouds = [];                                    // 蘑菇雲（nuke.js）
     this.items = new ItemView(this.scene);
     this.traps = new TrapView(this.scene);   // 闖關的場地機關（甲板炮、洋流）
     this.fighters = [];
@@ -239,6 +241,7 @@ export class View {
     this.stage.flow = this.traps.flow;            // 洋流：海雪、海草跟著偏（只有海底場景看）
     this.stage.update(dt, this.clock, [0, 1].map((t) => Math.max(0, ...this.fighters.filter((v, i) => S.p[i].team === t).map((v) => v.flash * 0.6))));
     this.fx.update(dt);
+    if (this.clouds.length) this.clouds = this.clouds.filter((c) => c.update(dt) || (c.dispose(), false));
     this.updateCamera(S, dt);
     this.drawBoxes(S);
     this.show.pre(S, dt);                            // 超必殺暗下去的時候，發光的特效改在墨蓋上去之後才畫
@@ -534,8 +537,8 @@ export class View {
         this.fx.groundRing(x, z, '#d8c8a8', 2.8 * r, 0.45); this.fx.groundRing(x, z, c, 1.4 * r, 0.3); this.fx.wave(x, z, c, 2.6 * r, 0.4);
         this.fx.dust(x, 0, (14 * r) | 0, '#5a4a38', z); this.fx.shards(x, 0.1, ROCK, (10 * r) | 0, 4, z);
         this.shake = Math.max(this.shake, 0.1 * r); this.punch = Math.max(this.punch, 0.3 * r);
-        if (e.id === 'meteorS') { this.fx.nuke(x, z, 0.6, c); this.shake = Math.max(this.shake, 0.16); }            // 劉猩落塵墜：小蘑菇雲
-        else if (e.id === 'skyfallS' && e.t <= 2) { this.fx.nuke(x, z, 1.2, c); this.shake = Math.max(this.shake, 0.4); this.punch = Math.max(this.punch, 0.8); }   // 末日核墜：大蘑菇雲
+        if (e.id === 'meteorS') { this.fx.nuke(x, z, 0.6, c); this.clouds.push(new Nuke(this.scene, x, z, 0.6)); this.shake = Math.max(this.shake, 0.16); }            // 劉猩落塵墜：小蘑菇雲
+        else if (e.id === 'skyfallS' && e.t <= 2) { this.fx.nuke(x, z, 1.1, c); this.clouds.push(new Nuke(this.scene, x, z, 1.0, 1.25)); this.shake = Math.max(this.shake, 0.4); this.punch = Math.max(this.punch, 0.8); }   // 末日核墜：大蘑菇雲
         if (S.p[e.s]?.mv === 'kingT') {                 // 象王風車踩地甩人：再大一圈、往外的光、鏡頭推更近
           this.fx.wave(x, z, c, 5, 0.55); this.fx.groundRing(x, z, HOT, 3.6, 0.5); this.fx.rays(x, 0.9, c, 3.5, z, 0.3);
           this.fx.shards(x, 0.2, ROCK, 14, 6, z); this.shake = Math.max(this.shake, 0.16); this.punch = Math.max(this.punch, 0.55);
@@ -577,7 +580,7 @@ export class View {
         break;
       }
       case 'peelland': this.fx.dust(e.x * U, 0, 3, null, z); this.fx.groundRing(e.x * U, z, '#a6f03c', 0.7, 0.22); break;
-      case 'peelboom': this.fx.nuke(e.x * U, z, 0.32, '#a6f03c'); this.shake = Math.max(this.shake, 0.08); break;   // 蕉皮被光束引爆：一朵小小的蘑菇雲
+      case 'peelboom': this.fx.nuke(e.x * U, z, 0.32, '#a6f03c'); this.clouds.push(new Nuke(this.scene, e.x * U, z, 0.32)); this.shake = Math.max(this.shake, 0.08); break;   // 蕉皮被光束引爆：一朵小小的蘑菇雲
       case 'peelkick': this.fx.shock(e.x * U, 0.22, '#a6f03c', 1.5, z, 0.24); this.fx.flare(e.x * U, 0.25, '#e4e83a', 2.2, z, 0.2); break;
       case 'drop': {                                       // 天外流星墜鎖定落點：地上亮星陣＋天降翡翠光柱
         const x = e.x * U, c = col(e.s);
@@ -1079,8 +1082,8 @@ export class View {
       if (p.t < a0) {                                    // 前搖：背上五節，照前搖走到哪亮到哪
         const n = Math.ceil((p.t / a0) * 5);
         for (let i = 0; i < n; i++) {
-          const w = i < 2 ? at(J.body, 0, 0.42 + i * 0.12, -0.34) : at(J.upper, 0, -0.05 + (i - 2) * 0.15, -0.36);
-          this.fx.glow(w.x, w.y, i === n - 1 ? '#f4ffd0' : c, 0.32 + i * 0.07, w.z, 0.07);
+          const w = i < 2 ? at(J.body, 0, 0.42 + i * 0.12, -0.52) : at(J.upper, 0, -0.05 + (i - 2) * 0.15, -0.54);
+          this.fx.glow(w.x, w.y, i === n - 1 ? "#f4ffd0" : c, 0.5 + i * 0.1, w.z, 0.08);
         }
         if (v.fxT % 2 === 0) { const h = at(J.head, 0, -0.1, 0.3); this.fx.motes(h.x, h.y, c, 1, h.z, 0.3); }
       } else if (p.t <= a1) {                            // 光束：嘴到中距離，沒有飛行時間
@@ -1092,7 +1095,7 @@ export class View {
         this.fx.glow(hx, hy, c, 0.9 * fl, hz, 0.08); this.fx.glow(ex, ey, c, 1.3 * fl, ez, 0.1);
         if (v.fxT % 2 === 0) for (let i = 0; i < 3; i++) { const u = Math.random(); this.fx.speck(hx + (ex - hx) * u, hy + (ey - hy) * u, i % 2 ? c : '#fbffe8', 1.4, hz + (ez - hz) * u, -1.5); }
         if (v.fxT % 3 === 0) this.fx.dust(ex, 0, 1, '#4a5230', ez);
-        for (let i = 0; i < 5; i++) { const w = i < 2 ? at(J.body, 0, 0.42 + i * 0.12, -0.34) : at(J.upper, 0, -0.05 + (i - 2) * 0.15, -0.36); if (v.fxT % 2 === i % 2) this.fx.glow(w.x, w.y, c, 0.4, w.z, 0.06); }
+        for (let i = 0; i < 5; i++) { const w = i < 2 ? at(J.body, 0, 0.42 + i * 0.12, -0.52) : at(J.upper, 0, -0.05 + (i - 2) * 0.15, -0.54); if (v.fxT % 2 === i % 2) this.fx.glow(w.x, w.y, c, 0.4, w.z, 0.06); }
       }
     }
     if (id === 'nukeup' && p.air && v.fxT % 2 === 0) this.fx.trail(x, y + 0.9, c, 1.2, z, 0.14);
