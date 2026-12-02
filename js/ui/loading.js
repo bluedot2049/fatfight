@@ -12,6 +12,7 @@ function tick() {
 // title：大字（開遊戲寫「讀取中」，進闖關寫關名）；fromStart：秒數從打開網頁算起
 export function loading(title = '讀取中', fromStart = false) {
   const me = ++owner;
+  clearInterval(window.__loadTick);    // index.html 下載程式時走的秒數，這裡接手
   t0 = fromStart ? 0 : performance.now();
   el.querySelector('.lh').textContent = title;
   el.hidden = false;

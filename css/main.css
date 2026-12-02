@@ -657,5 +657,10 @@ body.touch #hud .kway .kh { visibility: hidden; }
 #load .lh { font: 700 clamp(18px, 3.2vmin, 30px)/1 var(--serif); letter-spacing: .3em; padding-left: .3em; color: var(--ivoryc); }
 #load .lb { width: min(320px, 60vw); height: 2px; background: #2a2024; overflow: hidden; }
 #load .lb i { display: block; height: 100%; width: calc(var(--p) * 100%); background: var(--goldc); transition: width .2s; }
+/* 一道光一直掃過去：只動 transform，主執行緒忙著建模型、跑程式的時候也照樣在走（秒數那時會停），看得出沒當掉 */
+#load .lb { position: relative; }
+#load .lb::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255, 236, 190, .5), transparent);
+  animation: lsweep 1.6s linear infinite; will-change: transform; }
+@keyframes lsweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 #load .lf { display: flex; gap: 1.2em; font: 500 clamp(11px, 1.8vmin, 14px)/1 var(--serif); color: var(--dim); font-variant-numeric: tabular-nums; }
 #load .lf .lt { min-width: 4em; text-align: right; }

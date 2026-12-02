@@ -40,6 +40,17 @@
 <canvas id="c"></canvas>
 <!-- 讀取畫面（js/ui/loading.js）：網頁一開就蓋著，準備好才拿掉 -->
 <div id="load"><div class="lh">讀取中</div><div class="lb"><i></i></div><div class="lf"><span class="lw"></span><span class="lt"></span></div></div>
+<!-- 程式要整串下載完才會跑，第一次來（沒快取）那幾秒讀取卡會一動不動：先在這裡走秒、寫下載了幾個檔，loading.js 一開始就收掉 -->
+<script>
+(() => {
+  const l = document.getElementById('load'), w = l.querySelector('.lw'), t = l.querySelector('.lt');
+  let n = 0;
+  try { new PerformanceObserver((e) => { n += e.getEntries().length; }).observe({ type: 'resource', buffered: true }); } catch {}
+  const tick = () => { t.textContent = (performance.now() / 1000).toFixed(1) + ' 秒'; w.textContent = n ? `下載 ${n} 個檔` : '下載'; };
+  tick();
+  window.__loadTick = setInterval(tick, 100);
+})();
+</script>
 <div id="hud" hidden></div>
 <div id="menu" class="menu" hidden></div>
 <div id="overlay" hidden></div>

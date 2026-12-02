@@ -99,7 +99,7 @@ export class Hud {
   // 照 1600×800 的版面等比縮放；視窗比較寬的時候兩邊的牌子還是貼著邊
   fit() { this.s = Math.min(innerWidth / 1600, innerHeight / 800); this.root.style.setProperty('--s', this.s); }
   show(on) { this.root.hidden = !on; }
-  // 讀取時先要一次會用到的字和頭像：思源宋體是分包下載的，招式名第一次出現才抓的話會頓一下、字還會跳。回傳字載好的 promise
+  // 讀取時先要一次會用到的字：思源宋體是分包下載的，招式名第一次出現才抓的話會頓一下、字還會跳。回傳字載好的 promise（頭像 main.js boot 一隻隻拍）
   warm() {
     const names = Object.values(CHARS).flatMap((c) => [c.name, c.full, ...(c.say ? [c.say.in[0], c.say.win[0], c.say.lose[0]] : []), c.blurb || '', c.card?.type || '', c.card?.attr || '', ...c.specials.map((s) => s.name), ...c.supers.map((s) => s.name)]).join('');
     const text = names + Object.values(QUESTS).map((q) => q.name + (q.bossName || '') + (q.bossSay || '') + (q.rageName || '')).join('') + '連擊傷害第一二三四五回合開打勝平手破防超必殺練習木樁選角色好了等對方力距速定發動關海底沉船前進接關按繼續分數歸零頭目出局過結束電腦'
@@ -112,7 +112,6 @@ export class Hud {
         document.fonts.load('900 40px "Cinzel"', 'IVXKOROUNDVSPCHOEYMAI0123456789'),
       ]).catch(() => {});
     } catch {}
-    for (const c of Object.values(CHARS)) portraitURL(c.id);
     return fonts;
   }
 

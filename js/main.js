@@ -20,6 +20,7 @@ import { CardStage } from './view/cardstage.js';
 import { Poster } from './view/poster.js';
 import { prewarm, compile, castOf } from './view/prewarm.js';
 import { loading } from './ui/loading.js';
+import { portraitURL } from './view/portrait.js';
 import { newMatch, step, setCpu } from './sim/match.js';
 import { newQuest } from './sim/quest.js';
 import { KIND } from './sim/route.js';
@@ -873,7 +874,11 @@ async function boot() {
   const L = loading('讀取中', true);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   L.step(0.02, '字和頭像');
-  await Promise.race([hud.warm(), wait(4000)]);       // 字是分包下載的，網路慢就不等了
+  const fonts = hud.warm(), until = wait(4000);       // 字是分包下載的，網路慢就不等了
+  // 頭像一隻拍完讓一格畫面：一口氣拍完的話那一秒讀取卡的秒數不會動
+  const cs = Object.values(CHARS);
+  for (let i = 0; i < cs.length; i++) { portraitURL(cs[i].id); L.step(0.02 + 0.12 * (i + 1) / cs.length); await frames(1); }
+  await Promise.race([fonts, until]);
   L.step(0.15, '角色和特效');
   await prewarm(view, null, (k) => L.step(0.15 + 0.55 * k));
   L.step(0.7, '首頁');
