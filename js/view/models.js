@@ -573,6 +573,42 @@ export function buildGorilla() {
   return { root, turn, J: { body, upper, head, aN, aF, tail, lN, lF }, tongue: null, h: 1.45 };
 }
 
+// 竹僧（肥胖熊貓、功夫武僧）：不穿衣服、沒有佛珠、沒有嘴（使用者 2026-12-03），白色大肚子、黑手黑腳黑肩、耳朵後面插一片竹葉。
+// 黑不用近黑（場地暗，跟劉猩同一個理由）；黑眼圈往外下垂，眼白大、瞳孔一小點、大鼻子、沒有嘴，一臉傻眼
+export function buildPanda() {
+  const { root, turn, body } = rig();
+  const W = '#f1eee6', B = '#3a3840', LEAF = '#5fbf5a';
+  const k = kit(body);
+  k.ball(0.47, W, 0, 0.5, 0, { sx: 1.1, sy: 0.98, sz: 0.96 });                     // 大肚子
+  const lN = joint(body, -0.21, 0.2, 0.02), lF = joint(body, 0.21, 0.2, 0.02);
+  for (const l of [lN, lF]) kit(l).ball(0.145, B, 0, -0.07, 0.03, { sy: 0.95, sz: 1.12 });
+  const tail = joint(body, 0, 0.36, -0.44);
+  kit(tail).ball(0.07, W, 0, 0, -0.02);
+  const upper = joint(body, 0, 0.76, 0);
+  const u = kit(upper);
+  u.ball(0.4, W, 0, 0.14, 0.02, { sx: 1.06, sy: 0.95, sz: 0.9 });
+  u.ball(0.36, B, 0, 0.24, -0.09, { sx: 1.16, sy: 0.55, sz: 0.8, line: false });  // 肩上一圈黑毛（從背後繞到兩肩）
+  const head = joint(upper, 0, 0.44, 0.06);
+  const h = kit(head);
+  h.ball(0.34, W, 0, 0, 0, { sx: 1.08, sy: 0.96, sz: 0.95 });
+  h.ball(0.13, W, 0, -0.1, 0.24, { sx: 1.25, sy: 0.78, sz: 0.72 });                // 嘴鼻那塊鼓起來
+  for (const s of [-1, 1]) {
+    h.ball(0.1, B, s * 0.25, 0.25, -0.03, { sx: 1.0, sy: 0.95, sz: 0.6 });         // 圓耳
+    h.ball(0.082, B, s * 0.12, 0.02, 0.278, { sx: 0.85, sy: 1.28, sz: 0.42, rz: s * 0.6, line: false });   // 黑眼圈：往外下垂
+    h.ball(0.042, '#fffaf0', s * 0.112, 0.045, 0.31, { sy: 1.1, line: false });   // 眼白睜大
+    h.ball(0.011, INK, s * 0.112, 0.045, 0.352, { line: false });                  // 瞳孔縮成一小點（傻眼）
+  }
+  h.ball(0.072, B, 0, -0.05, 0.345, { sx: 1.4, sy: 0.88, sz: 0.75 });              // 大鼻子
+  h.ball(0.06, LEAF, 0.3, 0.17, 0.04, { sx: 0.32, sy: 1.75, sz: 0.62, rz: -0.85 });   // 插在遠耳後面的竹葉
+  const aN = joint(upper, -0.4, 0.15, 0.06), aF = joint(upper, 0.4, 0.15, 0.06);
+  for (const [a, s] of [[aN, -1], [aF, 1]]) {
+    const q = kit(a);
+    q.ball(0.125, B, s * 0.02, -0.2, 0.02, { sx: 0.95, sy: 1.75, sz: 0.95, rz: s * 0.14 });
+    q.ball(0.115, B, s * 0.03, -0.39, 0.05, { sx: 1.0, sy: 0.92, sz: 1.05 });       // 掌
+  }
+  return { root, turn, J: { body, upper, head, aN, aF, tail, lN, lF }, tongue: null, h: 1.4 };
+}
+
 // 第二套色（同角色對打時第二隻穿）：主色換掉、眼睛嘴巴描邊不動。明暗跟本來的差一截，遠遠看也分得出來；沒寫的角色不換
 export const ALT = {
   manatee: { '#8fa8b2': '#a88e84', '#aac0c8': '#c8b0a4' },                                   // 灰藍 → 粉褐
@@ -582,6 +618,7 @@ export const ALT = {
   dog: { '#f6c93c': '#b8673a', '#d9a62a': '#8e4826', '#e6b232': '#a3552e' },                 // 黃 → 紅棕（真的臘腸狗那種）
   bear: { '#f3f1ec': '#c49a72' },                                                            // 白 → 蜂蜜棕（棕熊）
   gorilla: { '#45414e': '#dedad0', '#9aa1ad': '#f5f2eb', '#7d695e': '#9b7b6a' },             // 炭黑銀背 → 白毛雪猿
+  panda: { '#f1eee6': '#ecdcc4', '#3a3840': '#74503a' },                                  // 黑白 → 秦嶺棕熊貓
 };
 export function recolor(root, ch) {
   const map = ALT[ch];
@@ -590,7 +627,7 @@ export function recolor(root, ch) {
   repaint(root, (h) => to[h], 'alt:' + ch);
 }
 
-const MAKE = { manatee: buildManatee, marmot: buildMarmot, elephant: buildElephant, penguin: buildPenguin, dog: buildDog, bear: buildBear, gorilla: buildGorilla, sealion: buildSealion, hammer: buildHammer, squid: buildSquid, frog: buildFrog, mushroom: buildMushroom, moss: buildMoss, dwarf: buildDwarf, ...FOREST, ...MOON };
+const MAKE = { manatee: buildManatee, marmot: buildMarmot, elephant: buildElephant, penguin: buildPenguin, dog: buildDog, bear: buildBear, gorilla: buildGorilla, panda: buildPanda, sealion: buildSealion, hammer: buildHammer, squid: buildSquid, frog: buildFrog, mushroom: buildMushroom, moss: buildMoss, dwarf: buildDwarf, ...FOREST, ...MOON };
 // 香蕉皮（劉猩的陷阱）：三片張開的蕉皮＋頂端褐色蒂頭，輻射過的黃綠色
 export function bananaMesh() {
   const g = new THREE.Group(), Y = '#e4e83a', IN = '#d6ff7a', STEM = '#4a3a1e';   // 有點變異的黃綠、裡面透毒綠的光
@@ -601,6 +638,14 @@ export function bananaMesh() {
     k.ball(0.068, Y, cx * 0.13, 0.055, cz * 0.13, { sx: 2.1, sy: 0.42, sz: 0.9, ry: -a, rz: -0.45 });
     k.ball(0.048, IN, cx * 0.12, 0.04, cz * 0.12, { sx: 1.7, sy: 0.3, sz: 0.65, ry: -a, rz: -0.45, line: false });
   }
+  return merge({ root: g }).root;
+}
+// 竹葉（朝 +x，長 0.5）：飛葉快刀的飛行道具；扁的、中間一條深色葉脈
+export function leafMesh() {
+  const g = new THREE.Group();
+  const k = kit(g);
+  k.ball(0.11, '#7fd86e', 0, 0, 0, { sx: 2.3, sy: 0.14, sz: 0.55 });
+  k.box(0.42, 0.014, 0.014, '#2f7a34', 0.01, 0.014, 0, { line: false });
   return merge({ root: g }).root;
 }
 // 苦無（朝 +x，尖端在 +0.2）：爛熊丟的飛行道具、站姿反握在手上的都是這支

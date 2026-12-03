@@ -129,6 +129,22 @@ const STANCE = {
       return { aN: 0.6, aF: 0.6, aNz: 1.65 * r + 0.4, aFz: 1.65 * r + 0.4, lean: -0.14 * r, bend: -0.1 * r, head: -0.3 * r, sq: 0.1 * r, by: 0.03 * r };   // 頭不仰太多：臉要看得到（海牛站姿那次一樣，臉朝天像在看天上）
     },
   },
+  // 竹僧：武僧。腳張開紮穩、肚子挺著，遠手立掌在胸前（單掌問訊）、近手垂在身邊，低眉慢慢呼吸（肚子一鼓一鼓）；
+  // 耍帥＝兩手拍肚子兩下，再合掌一鞠躬（葉子從身上飄起來）
+  panda: {
+    base: { lean: -0.04, bend: -0.02, head: 0.08, hy: -0.16, sq: -0.04, spin: -0.04, aF: 1.35, aFz: -0.3, aN: 0.45, aNz: 0.42, lN: 0.26, lF: -0.22, roll: 0.03 },
+    hz: 0.34,
+    beat: (s, c) => ({ by: 0.008 * s, sq: -0.04 + 0.035 * c, aF: 1.35 + 0.04 * s, aN: 0.45 + 0.05 * c, head: 0.08 - 0.02 * c }),
+    tn: 110, mark: [0.14, 0.32, 0.72],
+    taunt: (u) => {
+      if (u < 0.5) {                                    // 兩手輪流拍肚子
+        const b = Math.sin(u * Math.PI * 8);
+        return { aN: 0.75 + 0.3 * Math.max(0, b), aF: 0.75 + 0.3 * Math.max(0, -b), aNz: -0.45, aFz: -0.45, lean: -0.1, sq: -0.04 + 0.05 * Math.abs(b), head: -0.04, hy: -0.2 };
+      }
+      const r = Math.sin(Math.min(1, (u - 0.5) / 0.5) * Math.PI);   // 合掌一鞠躬
+      return { aN: 1.55, aF: 1.55, aNz: -0.62, aFz: -0.62, lean: 0.05 + 0.3 * r, bend: 0.12 * r, head: 0.12 + 0.25 * r, sq: -0.02, hy: -0.12 };
+    },
+  },
 };
 export const stanceOf = (ch) => STANCE[ch] || PLAIN;
 const rest = (f) => stanceOf(f.ch).base;            // 出招收回來、被打完回到的站姿
@@ -329,6 +345,14 @@ Object.assign(ATK, {
     skyfall: { w: { aN: 1.8, aF: 1.8, aNz: -0.5, aFz: -0.5, head: -0.5, sq: 0.12 }, s: { aN: 2.9, aF: 2.9, lean: 1.05, lN: -0.4, lF: -0.4, sq: 0.18 } },                                    // 天外流星墜：捶胸衝天→化身流星俯衝
     skyfallS: { w: { aN: 2.8, aF: 2.8, lean: -0.2, head: -0.3 }, s: { aN: 0.9, aF: 0.9, aNz: 0.6, aFz: 0.6, lean: 0.68, bend: 0.42, sq: -0.3, by: -0.05, head: 0.3 } },                    // 天外流星墜砸地狂轟
   },
+  panda: { ...GEN,
+    push: { w: { aN: 0.6, aF: 0.6, aNz: -0.2, aFz: -0.2, lean: -0.12, sq: -0.06 }, s: { aN: 1.55, aF: 1.55, aNz: -0.12, aFz: -0.12, lean: 0.25, bend: 0.12, bz: 0.08 } },   // 雙推掌
+    CD: { w: { lean: 0.15, sq: -0.12, aN: 0.4, aF: 0.4 }, s: { lean: -0.3, bend: -0.25, bz: 0.22, sq: 0.08, aN: -0.4, aF: -0.4, aNz: 0.6, aFz: 0.6 } },   // 肚皮撞：往後仰、肚子頂出去
+    gut: { w: { sq: -0.15, aN: 0.3, aF: 0.3, lean: 0.1 }, s: { lean: -0.32, bend: -0.28, bz: 0.18, sq: 0.1, aN: -0.5, aF: -0.5, aNz: 0.9, aFz: 0.9, head: -0.12 } },   // 鐵肚功：手往後甩、肚子一挺
+    leaf: { w: { aF: 2.4, aFz: -0.35, spin: -0.45, lean: -0.1, head: -0.05 }, s: { aF: 1.0, aFz: 0.55, spin: 0.45, lean: 0.25, aN: 0.2 } },   // 飛葉快刀：遠手從頭頂往前一甩
+    huajinS: { w: { aF: -0.3, aN: 1.4, aNz: -0.4, spin: -0.5, sq: -0.1 }, s: { aF: 1.8, aFz: -0.1, aN: -0.2, spin: 0.45, lean: 0.35, bend: 0.12, bz: 0.15 } },   // 化勁反掌：撥開之後轉身一掌
+    leafstorm: { w: { aN: 1.55, aF: 1.55, aNz: -0.62, aFz: -0.62, head: 0.15, sq: -0.05 }, s: { aN: 1.5, aF: 1.5, lean: 0.3, bend: 0.1, aNz: -0.1, aFz: -0.1 } },   // 萬葉歸宗：合掌 → 連打推掌
+  },
   dwarf: { ...GEN,
     chop: { w: { aN: 2.8, aF: 2.4, lean: -0.2, head: -0.2 }, s: { aN: 0.7, aF: 0.6, lean: 0.4, bend: 0.3 } },   // 鎬子從頭上劈下來
     uppick: { w: { aN: -0.4, sq: -0.25 }, s: { aN: 2.9, aF: 2.0, head: -0.35, sq: 0.15 } },
@@ -488,6 +512,18 @@ function attackPose(f, m, t, clock) {
     const k = Math.min(1, t / 4);
     if (t > m.total - 6) return mix({ spin: 0, aN: 0.8, aF: 0.8 }, rest(f), (t - m.total + 6) / 6);
     return { spin: t * 0.9 * k, aN: 1.6, aF: 1.6, aNz: 0.6, aFz: 0.6, sq: 0.1, head: -0.2 };
+  }
+  if (id === 'huajin') {                             // 化勁架式：兩掌一高一低在身前畫圓（太極的雲手），架完沒人打來才收
+    const C2 = m.catch.on, hold = { aF: 1.25, aFz: -0.15, aN: 1.75, aNz: -0.55, lean: -0.06, sq: -0.1, by: -0.02, spin: -0.25, head: 0.04, lN: 0.35, lF: -0.3 };
+    if (t < C2[0] + 2) return mix(rest(f), hold, ease(t / (C2[0] + 2)));
+    if (t <= C2[1]) { const a = (t - C2[0]) * 0.32; return over(hold, { aF: hold.aF + 0.25 * Math.sin(a), aN: hold.aN - 0.25 * Math.sin(a), aFz: hold.aFz + 0.15 * Math.cos(a) }); }
+    return mix(hold, rest(f), ease(Math.min(1, (t - C2[1]) / Math.max(1, m.total - C2[1]))));
+  }
+  if (id === 'leafspin') {                           // 旋葉腿：整隻轉著往上，遠腳踢出去、兩手張開
+    const end = m.hits[m.hits.length - 1].on[1] + 2;
+    if (t < 3) return mix(rest(f), { sq: -0.2, aN: 0.6, aF: 0.6 }, t / 3);
+    if (t <= end) return { spin: (t - 3) / Math.max(1, end - 3) * Math.PI * 4, lF: 1.45, lN: -0.2, aN: 1.0, aF: 1.0, aNz: 1.0, aFz: 1.0, head: -0.2, sq: 0.08, lean: -0.1 };
+    return mix({ spin: 0, lF: 0.4, aN: 0.8, aF: 0.8, aNz: 0.6, aFz: 0.6 }, f.air ? BASE.down : rest(f), Math.min(1, (t - end) / 6));
   }
   if (id === 'whirl') {                              // 錘頭旋風：往前那段整隻轉三圈（轉完剛好回到正面）
     const a0 = m.vx[1][0], a1 = m.vx[m.vx.length - 1][0];

@@ -32,6 +32,9 @@ export const VOICE = {
   gorilla: { el: 'nuke', size: 1.32, mv: {
     A1: 'paw', A2: 'paw', A3: 'body', crA: 'paw', crB: 'paw', crD: 'paw', CD: 'body', runA: 'body', runS: 'belly', jA: 'paw', dashA: 'body', gA: 'paw', toss: 'body',
     banana: 'body', beam: 'ray', meteor: 'meteor', meteorS: 'meteor', nuke: 'nukefist', nukeup: 'nukefist', skyfall: 'meteor', skyfallS: 'meteor' } },
+  panda: { el: 'leaf', size: 1.25, mv: {
+    A1: 'paw', A2: 'paw', A3: 'paw', crA: 'paw', crB: 'paw', crD: 'kick', CD: 'belly', runA: 'belly', runS: 'belly', jA: 'paw', dashA: 'butt', gA: 'paw', toss: 'body',
+    leaf: 'leafcut', gut: 'gong', huajin: 'palm', huajinS: 'palm', leafkick: 'leafcut', leafstorm: 'palm' } },
 };
 const VARS = { core: 4, hit: 3, sw: 2 };   // 變體數：打中的底四個、每招的材質三個、揮空兩個（另外放的時候音高再雜湊偏一點）
 
@@ -172,6 +175,10 @@ const ELH = {
     noise(o, r, { t: 0.002, dur: 0.025, f0: 3200, q: 1.3, g: 0.2 });
     if (h >= 2) modal(o, r, { t: 0.01, f: 2600, mat: 'steel', hard: 0.9, damp: 2.5, g: 0.06 });
   },
+  leaf(o, r, h) {            // 竹僧（木）：竹葉沙沙一掃，重的帶一聲空心的竹節
+    noise(o, r, { t: 0.003, dur: 0.06 + h * 0.03, f0: 4200, f1: 2600, q: 0.9, flut: { hz: 55, d: 0.5 }, g: 0.18 + h * 0.05 });
+    if (h >= 1) modal(o, r, { t: 0.006, f: 620 * (0.95 + r() * 0.1), mat: 'wood', hard: 0.6, damp: 2.2, g: 0.1 + h * 0.04 });
+  },
   nuke(o, r, h) {            // 劉猩（核）：厚重拳風＋蓋格計數器的劈啪（越大招越密）
     tone(o, r, { dur: 0.12 + h * 0.05, f0: 95, f1: 42, tau: 0.04, g: 0.32 });
     if (h >= 1) grains(o, r, { t: 0.01, dur: 0.1 + h * 0.06, n: 6 + h * 6, f: 3400, q: 2.2, glen: 0.0015, g: 0.22 + h * 0.06 });
@@ -205,6 +212,9 @@ const SP = {
   illusion(o, r, h) { modal(o, r, { f: 1320, mat: 'glass', hard: 0.6, damp: 1.4, beat: 0.007, g: 0.15 }); noise(o, r, { dur: 0.2, f0: 2600, f1: 900, q: 0.9, a: 0.01, g: 0.25 }); },
   kick(o, r, h) { PART.kick(o, r, 2, 1.1); ELH.ninja(o, r, 2); },
   spirit(o, r, h) { PART.body(o, r, 2, 1.3); modal(o, r, { f: 660, mat: 'glass', hard: 0.5, damp: 1.2, beat: 0.01, g: 0.12 }); tone(o, r, { dur: 0.3, f0: 55, f1: 36, tau: 0.1, g: 0.4 }); },
+  leafcut(o, r, h) { noise(o, r, { dur: 0.012, f0: 5200, mode: 'hp', g: 0.5 }); noise(o, r, { t: 0.004, dur: 0.09, f0: 3600, f1: 1800, q: 1.1, cut0: 9000, cut1: 1500, g: 0.45 }); ELH.leaf(o, r, 1); },
+  palm(o, r, h) { PART.paw(o, r, 2, 1.25); tone(o, r, { dur: 0.22, f0: 120, f1: 44, tau: 0.06, g: 0.5 }); ELH.leaf(o, r, 2); },
+  gong(o, r, h) { PART.belly(o, r, 2, 1.3); modal(o, r, { t: 0.004, f: 210, mat: 'steel', hard: 0.5, damp: 0.8, beat: 0.006, g: 0.22 }); },
   nukefist(o, r, h) { PART.paw(o, r, 2, 1.32); ELH.nuke(o, r, 2); tone(o, r, { dur: 0.2, f0: 110, f1: 36, tau: 0.05, g: 0.55 }); },
   meteor(o, r, h) { SP.quake(o, r, h); ELH.nuke(o, r, 2); grains(o, r, { t: 0.006, dur: 0.18, n: 16, f: 1600, q: 1.7, glen: 0.004, g: 0.32 }); },
   ray(o, r, h) {             // 劉猩核汙吐息打中：滋滋的燒灼＋計數器狂跳＋一點低的悶
@@ -245,6 +255,8 @@ function swing(o, r, part, el, crest, h, s, air) {
   } else if (el === 'ninja') {                          // 衣服甩一下「啪」
     noise(o, r, { t: e * 0.9, dur: 0.02, f0: 3000, q: 1.4, g: 0.14 });
     if (h >= 2) modal(o, r, { t: e, f: 3100, mat: 'steel', hard: 0.9, damp: 2.5, g: 0.04 });
+  } else if (el === 'leaf') {                           // 袖子帶起一陣竹葉沙沙
+    noise(o, r, { t: e * 0.5, dur: e * 0.5 + 0.1, f0: 3800, q: 0.9, a: e * 0.5, pow: 2, flut: { hz: 48, d: 0.55 }, g: 0.1 + h * 0.04 });
   } else if (el === 'nuke') {                           // 重臂帶起的低風壓，必殺多幾顆計數器的劈啪
     noise(o, r, { t: 0, dur: e + 0.14, f0: 240, mode: 'lp', a: e * 0.85, pow: 2, g: 0.24 + h * 0.08 });
     if (h >= 1) grains(o, r, { t: e, dur: 0.06, n: 4, f: 3400, q: 2.2, glen: 0.0015, g: 0.12 });

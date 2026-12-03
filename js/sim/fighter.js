@@ -408,6 +408,7 @@ export function pasStep(S, ko) {
     if (P.k === 'crow') crow(S, f, P);
     else if (P.k === 'zoom') { if (f.pv > 0 && S.f % P.drop === 0) f.pv--; }
     else if (P.k === 'fury') { if (f.pv < 0 && f.act !== 'atk') f.pv = 0; }
+    else if (P.k === 'calm') continue;                   // 靜心：擋到才算（combat.js），不用計時
     else if (P.cd && f.pv > 0) {
       f.pv = Math.max(0, f.pv - (P.under && isUnder(f) ? P.under : 1));
       if (!f.pv) S.ev.push({ k: 'pas', s: f.i });
@@ -440,6 +441,7 @@ export function pasMeter(f) {
   if (P.k === 'zoom') return { k: f.pv / P.max, on: f.pv > 0 ? 1 : 0, v: (f.pv / 10) | 0 };
   if (P.k === 'ember') { const r = emberRate(f, P); return { k: (r - 100) / (P.max - 100), on: r > 100 ? 1 : 0, v: (r / 10) | 0 }; }
   if (P.k === 'fury') return { k: f.pv < 0 ? 1 : f.pv / P.max, on: f.pv >= P.max || f.pv < 0 ? 1 : 0 };
+  if (P.k === 'calm') return { k: 1, on: 1 };
   return { k: 1 - f.pv / P.cd, on: f.pv ? 0 : 1 };
 }
 // 企鵝回魔的倍率（百分比）：滿血 100，扣越多越快，沒血時 max
@@ -753,6 +755,8 @@ function atkStep(S, f, C) {
     }
     if (p.look) q.look = p.look;
     if (p.grow) q.gw = p.grow;
+    if (p.bdef) q.bdef = p.bdef;
+    const ret = (e) => { if (p.ret) { e.rt = p.ret; e.rv = Math.abs(e.vx); e.ra = Math.max(4, e.rv >> 3); } };   // 迴旋：飛 rt 幀後轉回來（combat.js moveProjectiles）
     const addProj = (e) => {
       if (p.peel) {                                        // 場上香蕉皮上限（超過最舊的消失）
         const own = S.pr.filter((o) => o.o === f.i && o.pl && o.life > 0);
@@ -767,9 +771,10 @@ function atkStep(S, f, C) {
         e.vx = ((p.vx * fx) / 1000 | 0) * f.face; e.vz = (p.vx * fz) / 1000 | 0;
         e.x = f.x + ((f.face * p.x * fx) / 1000 | 0); e.z = f.z + ((p.x * fz) / 1000 | 0);
         if (p.curl) e.cu = j;
+        ret(e);
         addProj(e);
       });
-    } else addProj(q);
+    } else { ret(q); addProj(q); }
     S.ev.push({ k: 'proj', s: f.i, n: f.ext, big, gr: p.gr ? 1 : 0, lob: p.lob ? 1 : 0, aim: p.aim ? 1 : 0, pierce: p.pierce ? 1 : 0, x: q.x, z: q.z });
     f.chg = 0;
   }

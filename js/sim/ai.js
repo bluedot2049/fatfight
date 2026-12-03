@@ -72,6 +72,7 @@ function reachOf(m) {
 // 飛行道具打多遠：直的飛到沒力；拋的算落地那點；打在腳下的照 r
 function projFar(p) {
   if (p.aim) return p.aim.r;
+  if (p.ret) return p.x + p.vx * p.ret;                // 迴旋（飛葉快刀）：飛到轉回來那點
   if (!p.lob) return p.x + p.vx * p.life;
   let y = p.y, vy = p.lob.vy, t = 0;
   while (y > 0 && t < p.life) { y += vy; vy -= p.lob.g; t++; }
@@ -92,7 +93,7 @@ const REACH = {};
 // 角色的必殺分成三種：far 飛行道具、air 對空（起手無敵＋往上跳）、rush 衝過去的；超必殺另外一欄
 export const KIT = {};
 function kitOf(C) {
-  const kind = (s) => (s.m.inv && s.d === 'u' ? 'air' : s.m.proj ? 'far' : s.m.hurl ? 'hurl' : 'rush');   // 對空：上＋起手打不到（往上跳的、企鵝原地踩火的、爛熊噴大火球的）
+  const kind = (s) => (s.m.catch ? 'cnt' : s.m.inv && s.d === 'u' ? 'air' : s.m.proj ? 'far' : s.m.hurl ? 'hurl' : 'rush');   // 對空：上＋起手打不到（往上跳的、企鵝原地踩火的、爛熊噴大火球的）
   return {
     far: C.specials.filter((s) => kind(s) === 'far'),
     air: C.specials.filter((s) => kind(s) === 'air'),
@@ -101,6 +102,8 @@ function kitOf(C) {
     grab: C.specials.filter((s) => s.m.hits.some((h) => h.grab === 1)),   // 指令投（鼻象象鼻拉）：對方在擋的時候用（捲落是對空，算 air）
     hurl: C.specials.filter((s) => kind(s) === 'hurl'),             // 拔東西丟（鼻象拔石頭）：中距離、前後對齊了丟
     heal: C.specials.filter((s) => s.m.spawn),                       // 放吃的（臘腸狗埋骨頭）：血少、離得遠的時候放，之後撿起來吃（itemAI）
+    cnt: C.specials.filter((s) => kind(s) === 'cnt'),               // 當身（竹僧化勁）：看到拳腳快打到了才架（react）
+    rf: C.specials.filter((s) => s.m.rf),                            // 彈返（竹僧鐵肚功）：直直飛來的飛行道具快到了才挺肚子（react）
     jump: C.ai?.jump ?? 0,           // 愛跳多少（想下一步時「跳」的份量多這麼多；青蛙）
     flank: C.ai?.flank ?? 0,         // 繞背（狐狸）：對方面向我的時候先往前後錯開、跑到背後才出手
     keep: C.ai?.keep ?? 0,   // 喜歡站多遠（身體之間的空隙）；角色表可以寫 ai: { keep }。站遠吐泡泡的海牛試過，會被胖鼠衝進來打爆（沒有脫身的辦法）
@@ -757,6 +760,12 @@ function react(S, f, A, L, K, tw, aw, sx) {
         if (k >= 0 && rnd(A) < L.dodge * 3) { A.q = [...Array(Math.max(0, k - 12)).fill(0), BJ]; return A.q.shift(); }
         return -1;
       }
+      // 當身（竹僧化勁）：拳腳快打到了就架，讓打到的那一刻落在架式中間（飛行道具、抓、超必殺接不到）
+      const cs = K.cnt.find((q) => f.mp >= q.m.mp);
+      if (cs && k >= 0 && m.hits.length && !m.flash && m.kind !== 'su' && !m.hits.some((h) => h.grab) && rnd(A) < L.parry + (L.sp >> 2)) {
+        const C2 = cs.m.catch.on, lo = 3 + C2[0], hi = 3 + C2[1];
+        if (k >= lo) { A.q = [...Array(Math.max(0, k - ((lo + hi) >> 1))).fill(0), ...cmd(cs, tw)]; return A.q.shift(); }
+      }
       // 格檔：打到前 2 幀按，故意偏 ±3（會失手）；超必殺、撞飛不格
       if (L.parry && k >= 0 && !m.flash && m !== kit(e).C.normals.CD && rnd(A) < L.parry) {
         const wait = Math.max(0, k - 2 + (rnd(A) % 7) - 3);
@@ -812,6 +821,11 @@ function react(S, f, A, L, K, tw, aw, sx) {
       if (v < L.guard) { A.gt = 18 + (d / Math.max(1, Math.abs(q.vx)) | 0); return BD | (f.face !== sx ? tw : 0); }
       if (v < L.guard + L.dodge * 3) { const w = Math.max(0, ((d - 900) / Math.max(1, Math.abs(q.vx))) | 0); A.q = [...Array(Math.min(20, w)).fill(0), BJ | tw]; return A.q.shift(); }
       continue;
+    }
+    const rs = !q.lob && !q.aim && K.rf.find((o) => f.mp >= o.m.mp);   // 鐵肚功：算好到的時間挺肚子彈回去
+    if (rs && rnd(A) < L.sp && d > 500) {
+      const at = ((d - CHARS[f.ch].w) / Math.max(1, Math.abs(q.vx))) | 0, mid = 3 + ((rs.m.rf[0] + rs.m.rf[1]) >> 1);
+      if (at >= 3 + rs.m.rf[0]) { A.q = [...Array(Math.max(0, at - mid)).fill(0), ...cmd(rs, q.vx > 0 ? LEFT : RIGHT)]; return A.q.shift(); }
     }
     if (v < L.guard) { A.gt = 18 + (d / Math.max(1, Math.abs(q.vx)) | 0); return BD | (f.face !== sx ? tw : 0); }
     if (v < L.guard + L.dodge * 2) { const zd = f.z > 0 ? UP : DOWN; A.q = Array(16).fill(zd); return zd; }

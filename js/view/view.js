@@ -3,8 +3,8 @@
 // 畫面：每個畫面讀一次比賽狀態，擺好場上每隻角色（左右 x、前後 z、高度 y）、泡泡、浪、氣焰和斜斜往下看的鏡頭，事件（打中、擋住、超必殺…）變成特效。只讀不寫，回滾重算也不怕。
 
 import * as THREE from 'three';
-import { BUILD, recolor, aimTrunk, kunaiMesh, bananaMesh, stanceProps, showProps } from './models.js';
-export { kunaiMesh, bananaMesh };
+import { BUILD, recolor, aimTrunk, kunaiMesh, bananaMesh, leafMesh, stanceProps, showProps } from './models.js';
+export { kunaiMesh, bananaMesh, leafMesh };
 import { markOf, isAlt, footMark, placeMark, laneMark, placeLane } from './mark.js';
 import { poseOf, applyPose, ZERO, stanceOf, tauntOf } from './poses.js';
 import { Nuke } from './nuke.js';
@@ -596,6 +596,17 @@ export class View {
         if (this.fighters[e.s]) this.fighters[e.s].flash = Math.max(this.fighters[e.s].flash, 0.45);
         break;
       }
+      case 'catch': {                                      // 竹僧化勁接住：接觸點一圈青綠往外推、竹葉炸開，被接住的那隻閃白
+        const x = e.x * U, y = e.y * U, c = col(e.s);
+        this.fx.flare(x, y, '#e8ffd8', 4, z, 0.2); this.fx.shock(x, y, c, 2.2, z, 0.26); this.fx.rays(x, y, c, 2.2, z, 0.24);
+        this.fx.shards(x, y, '#7fd86e', 12, 4.5, z); this.fx.shards(x, y, '#3f9a3c', 6, 3, z);
+        if (this.fighters[e.s]) this.fighters[e.s].flash = Math.max(this.fighters[e.s].flash, 0.6);
+        const va = this.fighters[e.a]; if (va) va.white = 0.6;
+        this.shake = Math.max(this.shake, 0.05); this.punch = Math.max(this.punch, 0.3);
+        break;
+      }
+      case 'calm': this.fx.motes(e.x * U, e.y * U, col(e.s), 3, z, 0.4); break;   // 竹僧靜心：擋下一下回魔，冒幾顆綠光
+      case 'leafback': this.fx.shards(e.x * U, 0.8, '#7fd86e', 3, 1.5, z); break;   // 竹葉飛回手上
       case 'grab': { const p = S.p[e.s]; this.fx.spark((p.x + p.face * 300) * U, CHARS[p.ch].h * U * 0.6, 0, '#ffffff', p.z * U); break; }
       case 'dizzy': { const p = S.p[e.s]; this.fx.shards(p.x * U, CHARS[p.ch].h * U, '#ffe98a', 8, 2.5, p.z * U); break; }
       case 'land':
@@ -756,6 +767,7 @@ export class View {
     }
     this.elephantFx(S, p, v, m);
     this.gorillaFx(S, p, v, m, C);
+    this.pandaFx(S, p, v, m, C);
     this.stanceFx(p, v);
     // 海獅鼻子上的球：頂出去之後到收招前不在鼻子上
     if (v.model.ball) v.model.ball.visible = !(m && m.proj && p.t >= m.proj.at);
@@ -962,7 +974,7 @@ export class View {
   lookProj(S, q, m) {
     const x = q.x * U, y = q.y * U, z = q.z * U;
     if (!m) {
-      m = q.look === 'kunai' ? kunaiMesh() : q.look === 'crow' ? crowMesh() : q.look === 'banana' ? bananaMesh() : fireballMesh();
+      m = q.look === 'kunai' ? kunaiMesh() : q.look === 'crow' ? crowMesh() : q.look === 'banana' ? bananaMesh() : q.look === 'leaf' ? leafMesh() : fireballMesh();
       m.userData.gr = 1;                                 // 消失的時候不冒泡泡
       this.projs.set(q.id, m); this.scene.add(m);
     }
@@ -978,6 +990,13 @@ export class View {
         if (q.fast && q.t % 2 === 0) this.fx.trail(x - Math.sign(q.vx || 1) * 0.15, y, '#a6f03c', 0.9, z, 0.08);
         else if (q.t % 4 === 0) this.fx.speck(x, y, '#e4e83a', 0.4, z, 0);
       }
+      return;
+    }
+    if (q.look === 'leaf') {                             // 竹葉：平平地自己轉著飛（迴旋刀），拖一點綠光
+      m.rotation.set(0.35, q.t * 0.85 + q.id, 0);
+      m.scale.setScalar(0.95);
+      if (q.t % 3 === 0) this.fx.trail(x - Math.sign(q.vx || 1) * 0.12, y, '#9fe07a', 0.5, z, 0.06);
+      if (q.rt && q.t === q.rt) this.fx.speck(x, y, '#e8ffd8', 0.8, z, 0, 0.5);   // 轉回來那一刻亮一下
       return;
     }
     if (q.look === 'kunai') {
@@ -1069,6 +1088,29 @@ export class View {
       if (v.fxT % 10 === 0) this.fx.speck(x + (Math.random() - 0.5) * 0.5, by(), '#fff099', 0.6, z, -1.8, 0.7);
     }
   }
+  // 竹僧：化勁架著的時候兩掌之間一圈青綠的氣在轉；鐵肚功彈返的那段肚子前一圈光；旋葉腿、萬葉歸宗身邊捲著竹葉
+  pandaFx(S, p, v, m, C) {
+    if (p.ch !== 'panda' || !m) return;
+    const x = p.x * U, z = p.z * U, c = C.pal?.[0] || C.color;
+    if (m.catch && p.t >= m.catch.on[0] && p.t <= m.catch.on[1] && v.fxT % 2 === 0) {
+      const y = (p.y + C.h * 0.62) * U, a = this.clock * 9;
+      this.fx.glow(x + p.face * 0.35, y, c, 0.9, z, 0.12);
+      this.fx.speck(x + p.face * (0.35 + 0.22 * Math.cos(a)), y + 0.22 * Math.sin(a), '#e8ffd8', 0.5, z, 0, 0.3);
+    }
+    if (m.rf && p.t >= m.rf[0] && p.t <= m.rf[1] && v.fxT % 3 === 0) this.fx.shock(x + p.face * 0.45, (p.y + C.h * 0.4) * U, '#ffe6a8', 1.2, z, 0.14);
+    const swirl = (m.id === 'leafkick' && p.t <= m.hits[m.hits.length - 1].on[1]) || (m.id === 'leafstorm' && p.t >= 2 && p.t <= m.hits[m.hits.length - 1].on[1] + 4);
+    if (swirl) {
+      for (let i = 0; i < 2; i++) {
+        const a = this.clock * 14 + i * Math.PI + p.t * 0.3, r = 0.55 + 0.15 * Math.sin(p.t * 0.7 + i);
+        this.fx.speck(x + Math.cos(a) * r, (p.y + C.h * (0.2 + 0.6 * ((p.t * 0.13 + i * 0.5) % 1))) * U, i ? '#7fd86e' : '#3f9a3c', 0.7, z + Math.sin(a) * r * 0.6, 0.6, 0.5);
+      }
+      if (m.id === 'leafstorm' && p.t === m.hits[m.hits.length - 1].on[0]) {   // 最後一掌：葉子往前轟出去
+        const y = (p.y + C.h * 0.55) * U, fx = x + p.face * 0.7;
+        this.fx.shards(fx, y, '#7fd86e', 24, 7, z); this.fx.shards(fx, y, '#3f9a3c', 12, 5, z);
+        this.fx.shock(fx, y, c, 2.8, z, 0.3); this.fx.trail(fx + p.face * 0.8, y, '#e8ffd8', 2.2, z, 0.2);
+      }
+    }
+  }
   // 劉猩（核汙染）：核汙吐息前搖時銀背從腰往肩膀一節一節亮起、接著從嘴噴出一條光束（白芯＋毒綠外圈，照 az 往前後擺）；
   // 臨界滿了銀背一直發光；熔毀重拳上鉤、落塵墜、末日核墜俯衝拖毒綠的尾光
   gorillaFx(S, p, v, m, C) {
@@ -1138,6 +1180,10 @@ export class View {
       else if (p.ch === 'penguin') { const w = PALM.copy(v.palm ? v.palm.position : at(J.aF, 0, -0.5, 0.1)); this.fx.glow(w.x, w.y, '#ff9a3a', 1.3, w.z, 0.25); for (let i = 0; i < 9; i++) this.fx.flame(w.x, w.y, w.z, 0.2, (Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 1.2, 0.4); }
       else if (p.ch === 'dog') { const w = at(J.head, 0, 0.15, 0.2); this.fx.motes(w.x, w.y, '#fff3c0', 5, w.z, 0.5); }
       else if (p.ch === 'bear') { const w = at(J.aF, 0, -0.32, 0.06); this.fx.glow(w.x, w.y, col, 0.9, w.z, 0.3); this.fx.motes(w.x, w.y, col, 5, w.z, 0.4); }
+      else if (p.ch === 'panda') {
+        if (k < 0.6) { const w = at(J.upper, 0, 0.0, 0.42); this.fx.shock(w.x, w.y, '#fff6e0', 0.7, w.z, 0.15); }   // 拍肚子
+        else { const w = at(J.head, 0, 0.2, 0); for (let i = 0; i < 6; i++) this.fx.speck(w.x + (Math.random() - 0.5) * 0.8, w.y - Math.random() * 0.6, '#7fd86e', 0.9, w.z, 1.2, 1.4); this.fx.motes(w.x, w.y, col, 4, w.z, 0.5); }   // 鞠躬：葉子飄起來
+      }
       else if (p.ch === 'gorilla') {
         const w = at(J.upper, 0, 0.16, 0.35);
         if (k < 0.6) { this.fx.shock(w.x, w.y, col, 1.0, w.z, 0.2); this.shake = Math.max(this.shake, 0.025); }

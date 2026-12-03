@@ -84,6 +84,14 @@ export const DEMOS = {
     { id: 'nuke', name: '熔毀重拳', kind: 'sp', d: 1700, in: cmd(UP, BA), len: 100 },
     { id: 'skyfall', name: '末日核墜', kind: 'su', d: 2800, in: cmd(UP, BJ), len: 160 },
   ],
+  panda: [
+    ...normals({ cw: 7, combo: 850, crouch: 750, cd: 950, run: 2600, runN: 5, jump: 1600, jumpN: 12, dash: 3200, dashN: 4 }),
+    { id: 'leaf', name: '飛葉快刀', kind: 'sp', d: 2200, in: cmd(RIGHT, BA), len: 150 },
+    { id: 'gut', name: '鐵肚功', kind: 'sp', d: 950, in: cmd(RIGHT, BJ), len: 80 },
+    { id: 'huajin', name: '化勁', kind: 'sp', d: 820, in: cmd(DOWN, BA), foe: [...W(9), BA], len: 90 },
+    { id: 'leafkick', name: '旋葉腿', kind: 'sp', ...antiAir() },
+    { id: 'leafstorm', name: '萬葉歸宗', kind: 'su', d: 2600, in: cmd(UP, BJ), len: 150 },
+  ],
 };
 
 // 對手預設是胖鼠，胖鼠自己的示範對灰牛

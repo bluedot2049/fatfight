@@ -97,6 +97,11 @@ import { MAG_L, MAG_H } from './const.js';
 //   thenLand＝跳起來的招式（流星墜、天外流星墜）落地那一幀直接接這招（寫在 extra）
 //   drop { at, r, vy }＝跳到空中 at 幀鎖定 r 內最近的敵人（沒人就往前方），以 vy 往下、左右前後的速度照落地幀數分好，斜斜衝到他身上（天外流星墜）
 //   被動 fury { max, hit, hurt, slip, self, dmg, arm }＝挨打、命中、敵人／自己踩香蕉積怒，滿時下發必殺痛 dmg% 且前 arm 幀霸體（劉猩）
+//   竹僧（2026-12-03）：
+//   catch { on, to }＝當身：on 幀之間被拳腳打到（飛行道具、超必殺、擋不住的、抓不算）不扣血，打的人那招斷掉愣住，自己換成 extra 的 to 那招（化勁 → 反掌）
+//   rf    [起,迄]＝這段時間正面飛來的直直飛的飛行道具彈回去（換成自己那隊的；拋的、地裂、打在腳下的不彈）（鐵肚功）
+//   proj 的 ret＝飛 ret 幀之後轉回來找出手的人（迴旋，飛到身邊就收掉）；轉回來那一刻打過的人清掉，回程再打一次（飛葉快刀）。bdef＝穿人的打在防禦上累積多少（沒寫 30）
+//   被動 calm { mp }＝擋下一下（被擋，不含格檔）回 mp 魔力（竹僧靜心）
 //   武器（items.js）：
 //   wpn 1＝打中會磨損手上的武器；edge 1＝打擊框的左右從身體邊緣量（chars/index.js 照角色的 w 往前推，胖的瘦的拿同一把一樣長）
 
@@ -127,10 +132,13 @@ function tune(m) {
     if (p.dvx) p.dvx = LAUNCH_X(p.dvx);
     if (p.boom) p.boom = { ...p.boom, w: p.boom.w + BOX_P, h: p.boom.h + BOX_P, t: T(p.boom.t), rec: T(p.boom.rec || 0), ...(p.boom.dvx ? { dvx: LAUNCH_X(p.boom.dvx) } : {}) };
     if (p.aim) p.aim = { ...p.aim, wait: T(p.aim.wait) };
+    if (p.ret) p.ret = T(p.ret);
     if (p.peel) p.peel = { ...p.peel, arm: T(p.peel.arm), slipV: LAUNCH_X(p.peel.slipV), slipMax: LAUNCH_X(p.peel.slipMax),
       ...(p.peel.boom ? { boom: { ...p.peel.boom, hs: T(p.peel.boom.hs), dvx: LAUNCH_X(p.peel.boom.dvx) } } : {}) };
   }
   if (m.peelAct) m.peelAct = { ...m.peelAct, at: T(m.peelAct.at || 0), vx: PROJ_V(m.peelAct.vx || 0), zr: m.peelAct.zr + BOX_Z, ...(m.peelAct.on ? { on: R(m.peelAct.on), r: m.peelAct.r + BOX_X } : {}) };
+  if (m.catch) m.catch = { ...m.catch, on: R(m.catch.on) };
+  m.rf = R(m.rf);
   if (m.link) m.link = { ...m.link, at: T(m.link.at) };
   if (m.drop) m.drop = { ...m.drop, at: T(m.drop.at) };
   if (m.keep) m.keep = { ...m.keep, at: T(m.keep.at), to: T(m.keep.to) };
