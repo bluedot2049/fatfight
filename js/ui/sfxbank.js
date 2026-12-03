@@ -34,7 +34,8 @@ export const VOICE = {
     banana: 'body', beam: 'ray', meteor: 'meteor', meteorS: 'meteor', nuke: 'nukefist', nukeup: 'nukefist', skyfall: 'meteor', skyfallS: 'meteor' } },
   panda: { el: 'leaf', size: 1.25, mv: {
     A1: 'paw', A2: 'paw', A3: 'paw', crA: 'paw', crB: 'paw', crD: 'kick', CD: 'belly', runA: 'belly', runS: 'belly', jA: 'paw', dashA: 'butt', gA: 'paw', toss: 'body',
-    leaf: 'leafcut', gut: 'gong', huajin: 'palm', huajinS: 'palm', leafkick: 'leafcut', leafstorm: 'palm' } },
+    zuipu: 'belly', huajinS: 'palm', zen: 'leafcut', daogua: 'kick', nap: 'palm',
+    sitA: 'paw', sitB: 'paw', sitJ: 'kick', lieA: 'kick', lieJ: 'belly' } },
 };
 const VARS = { core: 4, hit: 3, sw: 2 };   // 變體數：打中的底四個、每招的材質三個、揮空兩個（另外放的時候音高再雜湊偏一點）
 
@@ -214,7 +215,6 @@ const SP = {
   spirit(o, r, h) { PART.body(o, r, 2, 1.3); modal(o, r, { f: 660, mat: 'glass', hard: 0.5, damp: 1.2, beat: 0.01, g: 0.12 }); tone(o, r, { dur: 0.3, f0: 55, f1: 36, tau: 0.1, g: 0.4 }); },
   leafcut(o, r, h) { noise(o, r, { dur: 0.012, f0: 5200, mode: 'hp', g: 0.5 }); noise(o, r, { t: 0.004, dur: 0.09, f0: 3600, f1: 1800, q: 1.1, cut0: 9000, cut1: 1500, g: 0.45 }); ELH.leaf(o, r, 1); },
   palm(o, r, h) { PART.paw(o, r, 2, 1.25); tone(o, r, { dur: 0.22, f0: 120, f1: 44, tau: 0.06, g: 0.5 }); ELH.leaf(o, r, 2); },
-  gong(o, r, h) { PART.belly(o, r, 2, 1.3); modal(o, r, { t: 0.004, f: 210, mat: 'steel', hard: 0.5, damp: 0.8, beat: 0.006, g: 0.22 }); },
   nukefist(o, r, h) { PART.paw(o, r, 2, 1.32); ELH.nuke(o, r, 2); tone(o, r, { dur: 0.2, f0: 110, f1: 36, tau: 0.05, g: 0.55 }); },
   meteor(o, r, h) { SP.quake(o, r, h); ELH.nuke(o, r, 2); grains(o, r, { t: 0.006, dur: 0.18, n: 16, f: 1600, q: 1.7, glen: 0.004, g: 0.32 }); },
   ray(o, r, h) {             // 劉猩核汙吐息打中：滋滋的燒灼＋計數器狂跳＋一點低的悶

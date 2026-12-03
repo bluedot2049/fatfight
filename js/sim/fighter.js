@@ -11,7 +11,9 @@ import { ITEMS, WEAR_SWING } from './items.js';
 import { useTrap } from './trap.js';
 import { heldItem, pickTry, slidePick, itemAct, keepSipping, dropItem, wear, spawnItem, giveItem, flingItem, hurlItem } from './item.js';
 
-export const FREE = new Set(['stand', 'walk', 'crouch']);
+export const FREE = new Set(['stand', 'walk', 'crouch', 'sit', 'lie']);
+// 架勢（角色表的 stance，竹僧）：sit 坐、lie 躺。能動、能出必殺，攻跳防按出 stance 表寫的招（stanceThink），不能防。被打就回到站
+export const STANCES = new Set(['sit', 'lie']);
 const GRAB_TIME = 85;           // 抓住最多幾幀，時間到對方掙脫
 const REL_IV = 22;              // 被抓的人掙脫（或對方鬆手）後幾幀打不到：硬直 9 幀＋能擋、能走開的 13 幀
 export const GUARD_MIN = 4;     // 按一下防至少擋幾幀才放得開
@@ -69,6 +71,25 @@ export function toFree(f) {
   f.mv = ''; f.con = 0; f.hitList = []; f.air = 0; f.y = charOf(f).fly ? f.y : 0; f.vy = 0; f.vx = 0; f.vz = 0; f.airAtk = 0; f.dash = 0; f.combo = 0; f.cr = 0; f.dz = 0; f.burn = 0;
   if (f.kx) f.kx.dj = 0;
   setAct(f, 'stand');
+}
+// 招式收完進架勢（招式的 stc）：坐著算蹲（被打的樣子、蹲著的判定），躺著不算
+function toStance(f, st) {
+  toFree(f);
+  if (!charOf(f).stance?.[st]) return;
+  setAct(f, st);
+  f.cr = st === 'sit' ? 1 : 0;
+}
+
+// 坐著、躺著：必殺照出；攻跳防照架勢表出招；坐著按方向站起來、躺著按方向滾（advance 照方向算）
+function stanceThink(S, f) {
+  const H = f.H, dx = dirX(H), dz = dirZ(H), St = charOf(f).stance[f.act], M = movesOf(f);
+  let k;
+  if (trySpecial(S, f)) return;
+  if ((k = pressed(H, BA)) >= 0) { consume(H, k); if (dx) f.face = dx; startMove(S, f, M[St.A]); return; }
+  if ((k = pressed(H, BJ)) >= 0) { consume(H, k); if (dx) f.face = dx; startMove(S, f, M[St.J]); return; }
+  if ((k = pressed(H, BD)) >= 0) { consume(H, k); startMove(S, f, M[St.D]); return; }
+  if (St.up && (dx || dz)) { if (dx) f.face = dx; startMove(S, f, M[St.up]); return; }
+  if (St.roll && dx) f.face = dx;
 }
 
 export function startMove(S, f, m) {
@@ -255,7 +276,7 @@ function heldBy(S, f) {
 export function think(S, f, noInput) {
   const H = f.H, dx = dirX(H), dz = dirZ(H);
   if (noInput) {
-    if (f.act === 'walk' || f.act === 'run' || f.act === 'guard' || f.act === 'crouch') { setAct(f, 'stand'); f.cr = 0; }
+    if (f.act === 'walk' || f.act === 'run' || f.act === 'guard' || f.act === 'crouch' || STANCES.has(f.act)) { setAct(f, 'stand'); f.cr = 0; }   // 坐著躺著的也站起來（KO 後不滾）
     return;
   }
   const m = moveOf(f);
@@ -321,6 +342,7 @@ export function think(S, f, noInput) {
     }
     // 必殺打到人、最後一下打完：再接別的必殺（地上的才行）
     if (m.kind === 'sp' && m.cancel && f.con === 1 && !f.air && f.t > m.hits[m.hits.length - 1].on[1]) { trySpecial(S, f); return; }
+    if (!m.hits.length && (m.stc || m.id === charOf(f).stance?.sit.up) && trySpecial(S, f)) return;   // 換架勢的那幾下（後倒、坐起、起身）：防那下已經拿去換架勢了，必殺照出
     if (m.kind === 'n' && !m.air && f.t <= 2 && tryCombo(S, f)) return;     // 剛出拳兩幀內補按跳＝撞飛
     if (m.kind === 'n' && !m.air && m.cancel && !f.con && f.t >= ((m.total * 2) / 3 | 0) && whiffCancel(S, f)) return;
     if (m.kind !== 'n' || !f.con || !m.cancel) return;
@@ -333,6 +355,7 @@ export function think(S, f, noInput) {
     return;
   }
   if (f.act === 'pre' && f.t <= 2 && tryCombo(S, f)) return;               // 剛起跳兩幀內補按攻或防
+  if (STANCES.has(f.act)) { stanceThink(S, f); return; }
 
   const free = FREE.has(f.act) || f.act === 'run' || f.act === 'guard';
   if (!free) return;
@@ -385,7 +408,13 @@ export function think(S, f, noInput) {
     if (tapTwice(H, bit)) { useTap(H, bit); f.face = d; setAct(f, 'run'); return; }
   }
   if (dx) f.face = dx;
-  if (crouching) { if (f.act !== 'crouch') setAct(f, 'crouch'); f.cr = 1; return; }   // 蹲著可以慢慢走（advance 照方向鍵算），面向照走的方向
+  if (crouching) {                                                         // 蹲著可以慢慢走（advance 照方向鍵算），面向照走的方向
+    if (f.act !== 'crouch') setAct(f, 'crouch');
+    f.cr = 1;
+    const st = charOf(f).stance;
+    if (st && !dx && !dz && f.t >= st.sit.hold) toStance(f, 'sit');     // 有架勢的（竹僧）：蹲著不動一陣子就坐下
+    return;
+  }
   f.cr = 0;
   const want = dx || dz ? 'walk' : 'stand';
   if (want !== f.act) setAct(f, want);
@@ -398,6 +427,7 @@ export function think(S, f, noInput) {
 //   zoom 興奮搖尾（臘腸狗）：跑速多了幾‰（打中加 per、最多 max，每 drop 幀掉 1；被打不清空）
 //   ember 越燒越旺（企鵝）：不用計時，回魔在 advance 照血算
 //   crow 烏鴉（爛熊）：每 every 幀從最近的敵人背後飛來一群烏鴉，穿過去、每人打一次（從背後來，擋不住；不痛，打斷人）
+//   lazy 懶（竹僧）：不用計時，坐著躺著回魔在 advance 照架勢算
 // 倒地、出局的時候不算；KO 之後停住
 export function pasStep(S, ko) {
   if (ko) return;
@@ -408,7 +438,7 @@ export function pasStep(S, ko) {
     if (P.k === 'crow') crow(S, f, P);
     else if (P.k === 'zoom') { if (f.pv > 0 && S.f % P.drop === 0) f.pv--; }
     else if (P.k === 'fury') { if (f.pv < 0 && f.act !== 'atk') f.pv = 0; }
-    else if (P.k === 'calm') continue;                   // 靜心：擋到才算（combat.js），不用計時
+    else if (P.k === 'lazy') continue;                   // 懶：回魔在 advance 照架勢算，不用計時
     else if (P.cd && f.pv > 0) {
       f.pv = Math.max(0, f.pv - (P.under && isUnder(f) ? P.under : 1));
       if (!f.pv) S.ev.push({ k: 'pas', s: f.i });
@@ -441,7 +471,7 @@ export function pasMeter(f) {
   if (P.k === 'zoom') return { k: f.pv / P.max, on: f.pv > 0 ? 1 : 0, v: (f.pv / 10) | 0 };
   if (P.k === 'ember') { const r = emberRate(f, P); return { k: (r - 100) / (P.max - 100), on: r > 100 ? 1 : 0, v: (r / 10) | 0 }; }
   if (P.k === 'fury') return { k: f.pv < 0 ? 1 : f.pv / P.max, on: f.pv >= P.max || f.pv < 0 ? 1 : 0 };
-  if (P.k === 'calm') return { k: 1, on: 1 };
+  if (P.k === 'lazy') return { k: STANCES.has(f.act) ? 1 : 0, on: STANCES.has(f.act) ? 1 : 0 };
   return { k: 1 - f.pv / P.cd, on: f.pv ? 0 : 1 };
 }
 // 企鵝回魔的倍率（百分比）：滿血 100，扣越多越快，沒血時 max
@@ -501,7 +531,10 @@ export function advance(S, f) {
   // 魔力慢慢回，血少回得快。企鵝（被動 ember）換成照扣掉的血一路加快：mpT 改算百分之一幀
   if (C.pas && C.pas.k === 'ember') {
     if (f.mp < MP && f.hp > 0) { f.mpT += emberRate(f, C.pas); while (f.mpT >= MP_REGEN * 100 && f.mp < MP) { f.mp++; f.mpT -= MP_REGEN * 100; } }
-  } else if (f.mp < MP && f.hp > 0 && ++f.mpT >= (f.hp < f.mhp / 3 ? 1 : MP_REGEN)) { f.mp++; f.mpT = 0; }
+  } else if (f.mp < MP && f.hp > 0) {
+    f.mpT += C.pas && C.pas.k === 'lazy' && STANCES.has(f.act) ? C.pas.mul : 1;   // 竹僧坐著、躺著回得快（被動懶）
+    if (f.mpT >= (f.hp < f.mhp / 3 ? 1 : MP_REGEN)) { f.mp++; f.mpT = 0; }
+  }
   if (f.iv > 0) f.iv--;
   // 倒值、防禦累積在能動的時候慢慢消
   if (f.act !== 'hit' && f.act !== 'dizzy' && f.act !== 'fall' && f.act !== 'grabbed') {
@@ -515,7 +548,8 @@ export function advance(S, f) {
   }
 
   switch (f.act) {
-    case 'stand': case 'guard': f.vx = 0; f.vz = 0; break;
+    case 'stand': case 'guard': case 'sit': f.vx = 0; f.vz = 0; break;
+    case 'lie': { const r = C.stance.lie.roll; f.vx = WALK(r[0]) * dirX(H); f.vz = WALK_Z(r[1]) * dirZ(H); break; }   // 躺著滾
     case 'walk': f.vx = WALK(C.walkX) * dirX(H); f.vz = WALK_Z(C.walkZ) * dirZ(H); if (f.ik === 2) { f.vx >>= 1; f.vz >>= 1; } break;   // 舉著重物走一半
     case 'crouch': f.vx = (WALK(C.walkX) * dirX(H)) >> 1; f.vz = (WALK_Z(C.walkZ) * dirZ(H)) >> 1; break;   // 蹲走：走路的一半
     case 'air': airSteer(f, C); break;
@@ -755,8 +789,6 @@ function atkStep(S, f, C) {
     }
     if (p.look) q.look = p.look;
     if (p.grow) q.gw = p.grow;
-    if (p.bdef) q.bdef = p.bdef;
-    const ret = (e) => { if (p.ret) { e.rt = p.ret; e.rv = Math.abs(e.vx); e.ra = Math.max(4, e.rv >> 3); } };   // 迴旋：飛 rt 幀後轉回來（combat.js moveProjectiles）
     const addProj = (e) => {
       if (p.peel) {                                        // 場上香蕉皮上限（超過最舊的消失）
         const own = S.pr.filter((o) => o.o === f.i && o.pl && o.life > 0);
@@ -771,10 +803,9 @@ function atkStep(S, f, C) {
         e.vx = ((p.vx * fx) / 1000 | 0) * f.face; e.vz = (p.vx * fz) / 1000 | 0;
         e.x = f.x + ((f.face * p.x * fx) / 1000 | 0); e.z = f.z + ((p.x * fz) / 1000 | 0);
         if (p.curl) e.cu = j;
-        ret(e);
         addProj(e);
       });
-    } else { ret(q); addProj(q); }
+    } else addProj(q);
     S.ev.push({ k: 'proj', s: f.i, n: f.ext, big, gr: p.gr ? 1 : 0, lob: p.lob ? 1 : 0, aim: p.aim ? 1 : 0, pierce: p.pierce ? 1 : 0, x: q.x, z: q.z });
     f.chg = 0;
   }
@@ -896,6 +927,7 @@ function atkStep(S, f, C) {
   }
   if (!f.air && !m.air && f.t >= m.total - 1) {
     if (m.id === 'iDrink' && keepSipping(S, f)) startMove(S, f, m);   // 還有、沒按別的：接著喝
+    else if (m.stc) toStance(f, m.stc);                                // 收在坐或躺（竹僧）
     else toFree(f);
   }
 }
@@ -925,6 +957,7 @@ function land(S, f) {
   if (f.act === 'atk') {
     const m = movesOf(f)[f.mv];
     if (m.thenLand) { f.vx = 0; f.vz = 0; startMove(S, f, movesOf(f)[m.thenLand]); return; }   // 流星墜、天外流星墜：落地直接接砸地段
+    if (m.stc && m.air) { toStance(f, m.stc); return; }                  // 屁股墜：坐著落地
     // 跳上去的必殺：打中落地快（land），揮空或被擋慢一點（landW）
     setAct(f, 'land'); f.lag = m.air ? 3 : f.con === 1 ? (m.land || 4) : (m.landW || m.land || 4); f.mv = ''; f.vx = 0; f.vz = 0;
     return;

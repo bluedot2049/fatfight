@@ -587,11 +587,10 @@ export function buildPanda() {
   const upper = joint(body, 0, 0.76, 0);
   const u = kit(upper);
   u.ball(0.4, W, 0, 0.14, 0.02, { sx: 1.06, sy: 0.95, sz: 0.9 });
-  u.ball(0.36, B, 0, 0.24, -0.09, { sx: 1.16, sy: 0.55, sz: 0.8, line: false });  // 肩上一圈黑毛（從背後繞到兩肩）
   const head = joint(upper, 0, 0.44, 0.06);
   const h = kit(head);
   h.ball(0.34, W, 0, 0, 0, { sx: 1.08, sy: 0.96, sz: 0.95 });
-  h.ball(0.13, W, 0, -0.1, 0.24, { sx: 1.25, sy: 0.78, sz: 0.72 });                // 嘴鼻那塊鼓起來
+  h.ball(0.13, W, 0, -0.1, 0.24, { sx: 1.25, sy: 0.78, sz: 0.72, line: false });   // 嘴鼻那塊鼓起來（不描線：鼻子底下那條弧看起來像在笑，使用者說嘴巴拿掉）
   for (const s of [-1, 1]) {
     h.ball(0.1, B, s * 0.25, 0.25, -0.03, { sx: 1.0, sy: 0.95, sz: 0.6 });         // 圓耳
     h.ball(0.082, B, s * 0.12, 0.02, 0.278, { sx: 0.85, sy: 1.28, sz: 0.42, rz: s * 0.6, line: false });   // 黑眼圈：往外下垂
@@ -599,14 +598,37 @@ export function buildPanda() {
     h.ball(0.011, INK, s * 0.112, 0.045, 0.352, { line: false });                  // 瞳孔縮成一小點（傻眼）
   }
   h.ball(0.072, B, 0, -0.05, 0.345, { sx: 1.4, sy: 0.88, sz: 0.75 });              // 大鼻子
-  h.ball(0.06, LEAF, 0.3, 0.17, 0.04, { sx: 0.32, sy: 1.75, sz: 0.62, rz: -0.85 });   // 插在遠耳後面的竹葉
+  // 竹葉：兩片插在右耳後面。左右照面向在 showProps 擺（模型往左是整隻鏡像），這裡先擺面向右的位置
+  const sprig = new THREE.Group();
+  head.add(sprig);
+  bambooLeaf(sprig, 0.36, 0.085, LEAF, -0.3, -0.2);                              // 長的往上、往外一點
+  bambooLeaf(sprig, 0.27, 0.068, '#7fd86e', -0.3, -1.0);                         // 短的往外斜
+  sprigAt(sprig, 1);
   const aN = joint(upper, -0.4, 0.15, 0.06), aF = joint(upper, 0.4, 0.15, 0.06);
   for (const [a, s] of [[aN, -1], [aF, 1]]) {
     const q = kit(a);
     q.ball(0.125, B, s * 0.02, -0.2, 0.02, { sx: 0.95, sy: 1.75, sz: 0.95, rz: s * 0.14 });
     q.ball(0.115, B, s * 0.03, -0.39, 0.05, { sx: 1.0, sy: 0.92, sz: 1.05 });       // 掌
   }
-  return { root, turn, J: { body, upper, head, aN, aF, tail, lN, lF }, tongue: null, h: 1.4 };
+  return { root, turn, J: { body, upper, head, aN, aF, tail, lN, lF }, tongue: null, sprig, h: 1.4 };
+}
+// 一片竹葉（在 g 裡，葉柄在原點、往 +y 長）：細長、最寬在下面三分之一、尖端拉很長；葉面朝前（z 是薄的，鏡頭看得到整片），中間一條葉脈。
+// rx 往後倒（負的朝 -z）、rz 往外張（負的朝 +x）
+function bambooLeaf(g, len, wid, c, rx, rz) {
+  const f = new THREE.Group();
+  f.rotation.set(rx, 0, rz);
+  g.add(f);
+  const k = kit(f), b = len * 0.38;
+  k.ball(wid, c, 0, b, 0, { sy: b / wid, sz: 0.2 });                               // 葉根那段：圓的收進葉柄
+  k.cone(wid, len - b, c, 0, b + (len - b) / 2, 0, { sz: 0.2 });                   // 往上收成長尖
+  k.box(0.007, len * 0.8, 0.006, '#2f7a34', 0, len * 0.42, wid * 0.2, { line: false });   // 葉脈（前面那面）
+  k.box(0.012, 0.04, 0.012, '#3f8f3a', 0, -0.012, 0, { line: false });            // 葉柄
+}
+// 竹葉固定插在竹僧的右耳後面：面向右時右耳是靠鏡頭那邊（-x），面向左時換到遠耳（+x，被頭擋掉一些）
+export function sprigAt(sprig, face) {
+  const s = face < 0 ? 1 : -1;
+  sprig.position.set(0.24 * s, 0.24, -0.1);
+  sprig.scale.x = s;                                                                // 葉子往外張那邊跟著換
 }
 
 // 第二套色（同角色對打時第二隻穿）：主色換掉、眼睛嘴巴描邊不動。明暗跟本來的差一截，遠遠看也分得出來；沒寫的角色不換
@@ -699,6 +721,7 @@ export function stanceProps(model, base) {
 // face：模型往左是整隻鏡像（root.scale.x = -1），近遠兩邊會跟著換。烏鴉固定停在爛熊的右肩：
 // 面向右時右肩是靠鏡頭那邊（近肩），面向左時換到遠肩（被頭擋掉大半），兩個方向看起來不一樣
 export function showProps(model, pose, clock, hold = false, face = 1) {
+  if (model.sprig) sprigAt(model.sprig, face);
   const P = model.props;
   if (!P) return;
   if (P.kn) P.kn.visible = pose.kn > 0.4 && !hold;

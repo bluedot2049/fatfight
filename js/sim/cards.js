@@ -96,8 +96,8 @@ export const CARDS = [
     chr: (C) => ({ ...C, pas: { ...C.pas, every: 360, dmg: 20 } }) },
   { id: 'g_banana', ch: 'gorilla', name: '遍地毒蕉', ico: '蕉', rare: 2, max: 1, note: '香蕉皮一次丟兩個、最多五個，範圍大三成', ids: ['banana'],
     mv: (m) => proj(m, { fan: [[1000, 0], [820, 380]], peel: { ...m.proj.peel, max: 5, r: pc(m.proj.peel.r, 130), zr: pc(m.proj.peel.zr, 130) } }) },
-  { id: 'pa_leaf', ch: 'panda', name: '千葉', ico: '葉', rare: 2, max: 1, note: '飛葉快刀一次五片、飛得遠兩成', ids: ['leaf'],
-    mv: (m) => proj(m, { fan: [[1000, 0], [990, 110], [990, -110], [970, 240], [970, -240]], ret: pc(m.proj.ret, 120) }) },
+  { id: 'pa_nap', ch: 'panda', name: '好眠', ico: '眠', rare: 2, max: 1, note: '坐著、躺著魔力回五倍',
+    chr: (C) => ({ ...C, pas: { ...C.pas, mul: 5, note: '坐著、躺著魔力回五倍' } }) },
 
   // ---- 六 合體（傳說：兩張都有才出現） ----
   { id: 'barrage', name: '彈幕', ico: '幕', rare: 3, max: 1, need: ['pierce', 'spread'], note: '飛行道具七發、痛兩成、飛更遠', on: 'shot',

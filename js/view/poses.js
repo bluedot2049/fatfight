@@ -43,6 +43,9 @@ const BASE = {
   pick: { sq: -0.3, by: -0.05, lean: 0.45, bend: 0.3, aN: 1.0, aF: 0.9, head: 0.15 },   // 彎腰撿東西
   lift: { aN: 2.9, aF: 2.9, aNz: 0.2, aFz: 0.2, head: -0.1, sq: -0.04 },              // 兩手把重物舉在頭上
   drink: { aN: 2.4, aNz: -0.55, head: -0.4, lean: -0.15, sq: 0.03 },                 // 拿到嘴邊仰頭
+  // 架勢（竹僧，sim 的 sit lie）：坐＝一屁股坐地上、兩腳往前伸、手擱肚子上；躺＝側躺，靠鏡頭那手撐著頭、遠手擱在肚子上、腳一前一後
+  sit: { by: -0.2, sq: -0.2, lN: 1.5, lF: 1.4, lean: -0.3, bend: 0.25, aN: 0.7, aNz: 0.55, aF: 0.8, aFz: 0.45, head: 0.2 },
+  lay: { tumble: -1.5, roll: 1.1, by: 0.02, aN: 2.6, aNz: 0.3, aF: 0.6, head: -0.5, hr: -0.5, lN: 0.3, lF: -0.2 },
 };
 
 // 站姿：選角的每隻一套自己的待機（格鬥大作那種，不看名字也認得出誰）。只在畫面，打擊框不變。
@@ -345,13 +348,18 @@ Object.assign(ATK, {
     skyfall: { w: { aN: 1.8, aF: 1.8, aNz: -0.5, aFz: -0.5, head: -0.5, sq: 0.12 }, s: { aN: 2.9, aF: 2.9, lean: 1.05, lN: -0.4, lF: -0.4, sq: 0.18 } },                                    // 天外流星墜：捶胸衝天→化身流星俯衝
     skyfallS: { w: { aN: 2.8, aF: 2.8, lean: -0.2, head: -0.3 }, s: { aN: 0.9, aF: 0.9, aNz: 0.6, aFz: 0.6, lean: 0.68, bend: 0.42, sq: -0.3, by: -0.05, head: 0.3 } },                    // 天外流星墜砸地狂轟
   },
+  // 竹僧（醉拳）：坐著、躺著出的招從那個架勢起手（PANDA_FROM），收在坐、躺的（招式的 stc）收回那個架勢
   panda: { ...GEN,
     push: { w: { aN: 0.6, aF: 0.6, aNz: -0.2, aFz: -0.2, lean: -0.12, sq: -0.06 }, s: { aN: 1.55, aF: 1.55, aNz: -0.12, aFz: -0.12, lean: 0.25, bend: 0.12, bz: 0.08 } },   // 雙推掌
-    CD: { w: { lean: 0.15, sq: -0.12, aN: 0.4, aF: 0.4 }, s: { lean: -0.3, bend: -0.25, bz: 0.22, sq: 0.08, aN: -0.4, aF: -0.4, aNz: 0.6, aFz: 0.6 } },   // 肚皮撞：往後仰、肚子頂出去
-    gut: { w: { sq: -0.15, aN: 0.3, aF: 0.3, lean: 0.1 }, s: { lean: -0.32, bend: -0.28, bz: 0.18, sq: 0.1, aN: -0.5, aF: -0.5, aNz: 0.9, aFz: 0.9, head: -0.12 } },   // 鐵肚功：手往後甩、肚子一挺
-    leaf: { w: { aF: 2.4, aFz: -0.35, spin: -0.45, lean: -0.1, head: -0.05 }, s: { aF: 1.0, aFz: 0.55, spin: 0.45, lean: 0.25, aN: 0.2 } },   // 飛葉快刀：遠手從頭頂往前一甩
+    flop: { w: { lean: 0.15, sq: -0.12, aN: 0.4, aF: 0.4 }, s: { lean: -0.35, bend: -0.25, bz: 0.22, sq: 0.08, aN: -0.4, aF: -0.4, aNz: 0.6, aFz: 0.6 } },   // 肚皮撲：肚子往前一頂，順勢往後倒成躺
+    runS: { w: { sq: -0.15, lean: -0.1 }, s: { lean: -0.6, by: -0.26, lN: 1.5, lF: 1.4, aN: 0.9, aF: 0.9, aNz: 0.5, aFz: 0.5, head: -0.35, sq: -0.1 } },   // 肚皮滑：一屁股坐下去往前滑，滑完往後躺
+    buttdrop: { w: { sq: -0.2, lN: 1.4, lF: 1.3, lean: -0.3, aN: 1.6, aF: 1.6 }, s: { lN: 1.5, lF: 1.5, lean: -0.35, sq: -0.18, aN: 2.4, aF: 2.4, aNz: 0.4, aFz: 0.4, head: 0.2 } },   // 屁股墜：坐著的樣子往下砸
     huajinS: { w: { aF: -0.3, aN: 1.4, aNz: -0.4, spin: -0.5, sq: -0.1 }, s: { aF: 1.8, aFz: -0.1, aN: -0.2, spin: 0.45, lean: 0.35, bend: 0.12, bz: 0.15 } },   // 化勁反掌：撥開之後轉身一掌
-    leafstorm: { w: { aN: 1.55, aF: 1.55, aNz: -0.62, aFz: -0.62, head: 0.15, sq: -0.05 }, s: { aN: 1.5, aF: 1.5, lean: 0.3, bend: 0.1, aNz: -0.1, aFz: -0.1 } },   // 萬葉歸宗：合掌 → 連打推掌
+    sitA: { w: { aF: 0.4, spin: -0.25, lean: -0.25 }, s: { aF: 1.75, aFz: -0.05, spin: 0.35, lean: -0.15 } },                       // 坐戳：坐著遠手一戳
+    sitB: { w: { aN: 1.3, aNz: -0.5, spin: -0.35 }, s: { aN: 1.0, aNz: 0.25, spin: 0.5, lean: -0.1, bz: 0.04 } },                  // 坐肘：轉腰近手肘撞
+    sitJ: { w: { sq: -0.3, lean: -0.55, lF: 1.8 }, s: { by: 0.04, sq: 0.1, lean: -0.35, bend: -0.1, lF: 1.7, lN: -0.3, aN: 1.1, aF: 1.3, aNz: 0.7, aFz: 0.7, head: -0.25 } },   // 起身踢：撐地彈起來遠腳往上踢
+    lieA: { w: { lF: -0.5, lN: 0.8 }, s: { lF: 1.9, lN: -0.2, roll: 1.3, aF: 1.0 } },                                               // 臥踢：躺著遠腳一蹬
+    kip: { w: { lN: 2.2, lF: 2.2, sq: -0.25, aN: 2.8, aF: 2.8 }, s: { tumble: -0.3, roll: 0, hr: 0, by: 0, lean: -0.2, lN: 1.4, lF: 1.1, aN: 2.5, aF: 2.4, aNz: 0.5, aFz: 0.5, head: -0.35, sq: 0.12 } },   // 鯉魚打挺：縮腳 → 彈起來頭往上頂
   },
   dwarf: { ...GEN,
     chop: { w: { aN: 2.8, aF: 2.4, lean: -0.2, head: -0.2 }, s: { aN: 0.7, aF: 0.6, lean: 0.4, bend: 0.3 } },   // 鎬子從頭上劈下來
@@ -441,6 +449,8 @@ export function poseOf(f, clock) {
       break;
     }
     case 'brake': p = BASE.brake; break;
+    case 'sit': p = over(BASE.sit, { by: BASE.sit.by + 0.008 * cyc(0.5), head: BASE.sit.head + 0.04 * cyc(0.25) }); break;   // 坐著：慢慢呼吸、頭一點一點（打瞌睡）
+    case 'lie': p = liePose(f, clock); break;
     case 'guard': case 'block': p = BASE.block; break;
     case 'pre': p = BASE.pre; break;
     case 'air': p = f.dash ? over(BASE.run, { lN: 0.9, lF: -0.6, lean: 0.5 }) : f.vy > 0 ? BASE.up : BASE.down; break;
@@ -471,8 +481,70 @@ export function poseOf(f, clock) {
   return mix(ZERO, p, 1);
 }
 
+// 躺著（竹僧）：不動時側躺呼吸；左右滾＝整隻往前（後）翻、前後滾＝側著一圈一圈滾
+function liePose(f, clock) {
+  const L = BASE.lay;
+  if (f.vx) return over(BASE.crouch, { tumble: (f.x * f.face) / 160, sq: -0.25, aN: 1.2, aF: 1.2 });
+  if (f.vz) return over(L, { roll: L.roll + f.z / 140 });
+  return over(L, { by: L.by + 0.01 * Math.sin(clock * 2.2 + f.i) });
+}
+
+// 竹僧幾招整段自己算（換架勢、往前翻、睡覺、轉圈）；其他的照 ATK.panda 的起手／打出去，回傳 null
+function pandaPose(f, m, id, t, clock) {
+  const SIT = BASE.sit, LAY = BASE.lay, E = m.total;
+  const shift = (a, b) => mix(a, b, ease(Math.min(1, t / Math.max(1, E - 1))));
+  if (id === 'sitD') return shift(SIT, LAY);                       // 後倒：坐著往後一倒
+  if (id === 'lieD') return shift(LAY, SIT);                       // 坐起
+  if (id === 'rise') return shift(SIT, rest(f));                   // 起身
+  const a0 = m.hits.length ? m.hits[0].on[0] : 0, a1 = m.hits.length ? m.hits[m.hits.length - 1].on[1] : 0;
+  if (id === 'zuipu') {                                            // 醉倒：踉蹌兩步（左搖右晃、手亂揮），往前撲、翻一圈仰躺落地
+    if (t < a0) { const w = Math.sin(t * 0.7); return { lean: 0.15 + 0.1 * w, roll: 0.35 * w, spin: 0.25 * w, aN: 1.6 + 0.8 * w, aF: 1.4 - 0.8 * w, aNz: 0.6, aFz: 0.6, head: 0.2 * w, hr: 0.3 * w, lN: 0.5 * w, lF: -0.5 * w, sq: -0.05 }; }
+    const k = ease(Math.min(1, (t - a0) / Math.max(1, E - a0 - 6)));
+    return mix({ sq: -0.25, aN: 2.4, aF: 2.4, lean: 0.3 }, over(LAY, { tumble: TAU + LAY.tumble, roll: LAY.roll * k }), k);
+  }
+  if (id === 'ball') {                                             // 圓滾撞：縮成球往前滾，滾完仰躺（翻到最近的那一圈）
+    const end = m.vx[m.vx.length - 1][0];
+    if (t < 6) return mix(rest(f), BASE.crouch, t / 6);
+    const tb = (t - 6) * 0.45;
+    if (t <= end) return over(BASE.crouch, { tumble: tb, sq: -0.15, by: 0.15, aN: 1.2, aF: 1.2 });
+    const tb0 = (end - 6) * 0.45, goal = LAY.tumble + TAU * Math.ceil((tb0 - LAY.tumble) / TAU);
+    return mix(over(BASE.crouch, { tumble: tb0, sq: -0.15, by: 0.15, aN: 1.2, aF: 1.2 }), over(LAY, { tumble: goal }), ease(Math.min(1, (t - end) / Math.max(1, E - end))));
+  }
+  if (id === 'daogua') {                                           // 倒掛：一下子往後倒，兩腳往上踢，再放下來躺著
+    const kick = over(LAY, { roll: 0.25, hr: 0, lN: 2.7, lF: 2.5, aN: 2.0, aF: 2.0, aNz: 0.6, aFz: 0.6, sq: 0.05 });
+    if (t < a0) return mix(rest(f), over(LAY, { roll: 0.25, lN: 1.6, lF: 1.4 }), ease(Math.min(1, t / Math.max(1, a0 - 1))));
+    if (t <= a1 + 2) return kick;
+    return mix(kick, LAY, ease(Math.min(1, (t - a1 - 2) / Math.max(1, E - a1 - 2))));
+  }
+  if (id === 'zen') {                                              // 坐禪葉陣：一屁股坐下合掌，竹葉在身邊轉（view），最後兩手往外一推
+    const pray = over(SIT, { aN: 1.45, aF: 1.45, aNz: -0.62, aFz: -0.62, lean: -0.2, head: 0.05 + 0.03 * Math.sin(clock * 3) });
+    const at = m.proj.at;
+    if (t < 5) return mix(rest(f), pray, ease(t / 5));
+    if (t < at) return pray;
+    const push = over(SIT, { aN: 1.5, aF: 1.5, aNz: 1.2, aFz: 1.2, sq: -0.12, head: -0.15 });
+    if (t < at + 4) return mix(pray, push, (t - at) / 4);
+    return mix(push, SIT, ease(Math.min(1, (t - at - 4) / Math.max(1, E - at - 4))));
+  }
+  if (id === 'nap') {                                              // 一覺醒來：躺下去打呼（肚子一起一伏），醒來縮成球往前滾著掃，最後一下張開手腳轉一圈站起來
+    const wake = m.vx[1][0], fin = m.hits[m.hits.length - 1].on[0];
+    if (t < 4) return mix(rest(f), LAY, t / 4);
+    if (t < wake) return over(LAY, { sq: 0.06 * Math.sin(t * 0.5), by: LAY.by + 0.02 * Math.sin(t * 0.5), head: LAY.head - 0.1 });
+    if (t < fin) return over(BASE.crouch, { tumble: (t - wake) * 0.55, sq: -0.15, by: 0.15, aN: 1.3, aF: 1.3, aNz: 0.6, aFz: 0.6 });
+    const sp = { spin: Math.min(1, (t - fin) / 6) * TAU, aN: 1.6, aF: 1.6, aNz: 1.5, aFz: 1.5, lF: 1.2, sq: 0.08, head: -0.2 };
+    if (t < fin + 8) return sp;
+    return mix(over(sp, { spin: TAU }), over(rest(f), { spin: TAU }), ease(Math.min(1, (t - fin - 8) / Math.max(1, E - fin - 8))));
+  }
+  return null;
+}
+
+// 竹僧坐著、躺著出的招：從哪個架勢起手
+const PANDA_FROM = { sitA: 'sit', sitB: 'sit', sitJ: 'sit', sitD: 'sit', rise: 'sit', lieA: 'lie', kip: 'lie', lieD: 'lie' };
+const SEAT = { sit: BASE.sit, lie: BASE.lay };
+const TAU = Math.PI * 2;
+
 function attackPose(f, m, t, clock) {
   const id = m.pose || m.id;
+  if (f.ch === 'panda') { const p = pandaPose(f, m, id, t, clock); if (p) return p; }
   // 系統招和幾個整段在滾、在鑽的必殺技另外算
   if (id === 'roll' || id === 'rollB' || id === 'gcRoll') {
     const k = Math.min(1, t / (m.total * 0.65));
@@ -518,12 +590,6 @@ function attackPose(f, m, t, clock) {
     if (t < C2[0] + 2) return mix(rest(f), hold, ease(t / (C2[0] + 2)));
     if (t <= C2[1]) { const a = (t - C2[0]) * 0.32; return over(hold, { aF: hold.aF + 0.25 * Math.sin(a), aN: hold.aN - 0.25 * Math.sin(a), aFz: hold.aFz + 0.15 * Math.cos(a) }); }
     return mix(hold, rest(f), ease(Math.min(1, (t - C2[1]) / Math.max(1, m.total - C2[1]))));
-  }
-  if (id === 'leafspin') {                           // 旋葉腿：整隻轉著往上，遠腳踢出去、兩手張開
-    const end = m.hits[m.hits.length - 1].on[1] + 2;
-    if (t < 3) return mix(rest(f), { sq: -0.2, aN: 0.6, aF: 0.6 }, t / 3);
-    if (t <= end) return { spin: (t - 3) / Math.max(1, end - 3) * Math.PI * 4, lF: 1.45, lN: -0.2, aN: 1.0, aF: 1.0, aNz: 1.0, aFz: 1.0, head: -0.2, sq: 0.08, lean: -0.1 };
-    return mix({ spin: 0, lF: 0.4, aN: 0.8, aF: 0.8, aNz: 0.6, aFz: 0.6 }, f.air ? BASE.down : rest(f), Math.min(1, (t - end) / 6));
   }
   if (id === 'whirl') {                              // 錘頭旋風：往前那段整隻轉三圈（轉完剛好回到正面）
     const a0 = m.vx[1][0], a1 = m.vx[m.vx.length - 1][0];
@@ -607,16 +673,18 @@ function attackPose(f, m, t, clock) {
   }
 
   const P = ATK[f.ch][id] || (m.wpn && (GRIP_HEAD.has(f.ch) ? WPN_HEAD : WPN)[id]) || { w: {}, s: {} };
-  const base = m.air ? (f.vy > 0 ? BASE.up : BASE.down) : m.cr ? BASE.crouch : BASE.idle;
-  const home = m.air || m.cr ? base : rest(f);           // 起手從自己的站姿出發、收招回到站姿（招式本身照原本的寫法）
+  const from = f.ch === 'panda' && SEAT[PANDA_FROM[id]];  // 竹僧坐著、躺著出的招：從那個架勢出發
+  const base = from || (m.air ? (f.vy > 0 ? BASE.up : BASE.down) : m.cr ? BASE.crouch : BASE.idle);
+  const home0 = from || (m.air || m.cr ? base : rest(f));  // 起手從自己的站姿出發、收招回到站姿（招式本身照原本的寫法）
+  const home = m.stc && SEAT[m.stc] ? SEAT[m.stc] : from && !m.stc ? rest(f) : home0;   // 收在坐、躺的收回那個架勢
   if (!m.hits.length) {                               // 吐泡泡這種沒有打擊框的：照射出那一幀
     const a0 = m.proj ? m.proj.at : m.hurl ? m.hurl.at : (m.total / 3) | 0;
-    if (t < a0) return mix(home, over(base, P.w), ease(t / a0));
+    if (t < a0) return mix(home0, over(base, P.w), ease(t / a0));
     return mix(over(base, P.s), home, Math.min(1, (t - a0 - 6) / Math.max(1, m.total - a0 - 6)));
   }
   const a0 = m.hits[0].on[0], a1 = m.hits[m.hits.length - 1].on[1];
   const W = over(base, P.w), Sx = over(base, P.s);
-  if (t < a0) return mix(home, W, ease(t / Math.max(1, a0)));
+  if (t < a0) return mix(home0, W, ease(t / Math.max(1, a0)));
   if (t <= a1 + 2) {
     if (m.kind === 'su' || m.pull) return over(Sx, { aN: (Sx.aN || 0) + 0.25 * Math.sin(clock * 40), aF: (Sx.aF || 0) - 0.25 * Math.sin(clock * 40) });
     return Sx;

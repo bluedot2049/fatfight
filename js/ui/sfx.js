@@ -505,22 +505,28 @@ KIT.gorilla = {
     else { tone(t, 0.14, 160, 65, 0.45); noise(t, 0.08, 780, 1, 0.22, 'lowpass'); }
   },
 };
-// 竹僧：竹葉沙沙劃過、木魚一聲、肚子「咚」一聲像敲鼓、化勁接住是清亮的一聲磬
+// 竹僧（醉拳）：打個嗝往前撲、屁股坐地「咚」、往後一倒「碰」、竹葉沙沙繞一圈、化勁接住是清亮的一聲磬、打呼
+const hic = (t, g = 0.16) => { tone(t, 0.07, 260, 520, g, 'triangle'); noise(t, 0.05, 900, 1.2, g * 0.6, 'bandpass', 1400); };   // 嗝
+const thud = (t, g = 0.5) => { tone(t, 0.18, 120, 50, g); noise(t, 0.1, 380, 0.8, g * 0.5, 'lowpass'); };                      // 胖身體碰地
 KIT.panda = {
   sp: {
-    leaf(t) { noise(t, 0.18, 3800, 1.1, 0.2, 'bandpass', 2200, 0.01); tone(t, 0.08, 900, 1500, 0.06, 'triangle'); },
-    gut(t) { tone(t + 0.1, 0.3, 120, 70, 0.55); noise(t + 0.1, 0.12, 300, 0.8, 0.3, 'lowpass'); tone(t + 0.1, 0.6, 210, 205, 0.06, 'triangle', 0.003); },
+    zuipu(t) { hic(t); hic(t + 0.22, 0.12); noise(t + 0.3, 0.25, 700, 0.9, 0.2, 'bandpass', 1800); },
     huajin(t) { noise(t, 0.35, 900, 0.8, 0.08, 'bandpass', 500, 0.08); },
-    leafkick(t) { noise(t, 0.35, 2400, 0.9, 0.22, 'bandpass', 4200, 0.01); tone(t, 0.2, 200, 520, 0.18, 'triangle'); },
+    zen(t) { thud(t + 0.04, 0.35); tone(t + 0.1, 1.0, 523, 520, 0.06, 'sine', 0.003); for (let i = 0; i < 5; i++) noise(t + 0.15 + i * 0.12, 0.18, 3600, 1, 0.1, 'bandpass', 2200, 0.02); },
+    daogua(t) { thud(t + 0.06, 0.45); noise(t + 0.1, 0.22, 1200, 1, 0.22, 'bandpass', 3600); },
   },
   cue: {
     huajinS: { start(t) { tone(t, 1.0, 1180, 1176, 0.12, 'sine', 0.002); tone(t, 0.8, 1770, 1765, 0.05, 'sine', 0.002); tone(t + 0.05, 0.22, 140, 50, 0.5); noise(t + 0.05, 0.1, 500, 0.9, 0.25, 'lowpass'); } },
+    sitD: { start(t) { thud(t + 0.12, 0.35); } },     // 往後一倒
+    lieD: { start(t) { tone(t, 0.12, 180, 260, 0.1, 'triangle'); } },
+    rise: { start(t) { tone(t, 0.1, 160, 240, 0.08, 'triangle'); } },
+    lieJ: { start(t) { noise(t, 0.18, 900, 1, 0.2, 'bandpass', 2600); tone(t, 0.16, 180, 420, 0.16, 'triangle'); } },   // 鯉魚打挺彈起來
   },
-  shot(t) { noise(t, 0.2, 4200, 1.2, 0.18, 'bandpass', 2600, 0.01); tone(t, 0.06, 1100, 1700, 0.05, 'triangle'); },
+  shot(t) { noise(t, 0.2, 4200, 1.2, 0.18, 'bandpass', 2600, 0.01); tone(t, 0.06, 1100, 1700, 0.05, 'triangle'); },   // 葉陣射出去
   super(t) {
-    tone(t, 1.2, 784, 780, 0.1, 'sine', 0.003); tone(t, 1.0, 1176, 1170, 0.05, 'sine', 0.003);   // 合掌：一聲磬
-    for (let i = 0; i < 4; i++) noise(t + 0.15 + i * 0.09, 0.25, 3600, 1, 0.12, 'bandpass', 2000, 0.02);   // 竹葉捲起來
-    rumble(t + 0.3, 0.4, 0.3, 90);
+    tone(t, 1.2, 784, 780, 0.1, 'sine', 0.003); tone(t, 1.0, 1176, 1170, 0.05, 'sine', 0.003);   // 一聲磬
+    for (let i = 0; i < 3; i++) { const a = t + 0.25 + i * 0.4; noise(a, 0.3, 260, 0.7, 0.16, 'lowpass', 120, 0.08); tone(a + 0.18, 0.18, 300, 520, 0.03, 'sine'); }   // 打呼：吸、呼
+    rumble(t + 1.3, 0.4, 0.3, 90);
   },
   hit(t, big, su) {
     if (su) { tone(t, 0.3, 130, 44, 0.6); noise(t, 0.2, 3200, 1, 0.22, 'bandpass', 1600); return; }
@@ -949,8 +955,6 @@ const SND = {
   drop() { const t = ctx.currentTime; tone(t, 0.35, 1280, 190, 0.24, 'sine'); noise(t, 0.35, 1800, 1.1, 0.28, 'bandpass', 420); },
   peelboom() { const t = ctx.currentTime; boom(t, 0.6); geiger(t, 0.35, 10, 0.8); },   // 蕉皮被光束引爆
   geiger() { geiger(ctx.currentTime, 0.02, 1, 0.5); },   // 地上的輻射蕉皮：有人靠近就滴答（sfxState）
-  calm() { const t = ctx.currentTime; tone(t, 0.3, 1320, 1318, 0.035, 'sine', 0.003); },                    // 竹僧擋下一下回魔：很輕的一聲鈴
-  leafback() { const t = ctx.currentTime; noise(t, 0.08, 3600, 1.4, 0.07, 'bandpass', 2400, 0.005); },   // 竹葉回到手上
   fury() { const t = ctx.currentTime; tone(t, 0.22, 180, 520, 0.28, 'sawtooth'); tone(t + 0.04, 0.24, 880, 1320, 0.12, 'triangle'); noise(t, 0.2, 1200, 0.9, 0.24, 'bandpass', 2800); },
   fizzle() { const t = ctx.currentTime; noise(t, 0.12, 900, 1, 0.18, 'bandpass', 300); crackle(t, 0.12, 4, 2000, 0.1); },
   // 火球落地、火柱衝上來
@@ -1191,8 +1195,6 @@ export function sfxEvent(e, pan = 0, S = null) {
     case 'drop': play('drop', e, pan); break;
     case 'fury': play('fury', e, pan); break;
     case 'catch': play('parry', e, pan); break;                      // 竹僧化勁接住（反掌那聲在 KIT.panda 的 cue）
-    case 'calm': play('calm', e, pan); break;
-    case 'leafback': play('leafback', e, pan); break;
     case 'peelboom': play('peelboom', e, pan); break;
     case 'zap': play('fork', { ...e, ch, id: 'zap' }, pan); break;   // 被動：胖鼠追加的雷（KIT 的 fork 表）
     case 'hide': play('shatter', e, pan); break;                     // 鼻象象皮破掉

@@ -605,8 +605,6 @@ export class View {
         this.shake = Math.max(this.shake, 0.05); this.punch = Math.max(this.punch, 0.3);
         break;
       }
-      case 'calm': this.fx.motes(e.x * U, e.y * U, col(e.s), 3, z, 0.4); break;   // 竹僧靜心：擋下一下回魔，冒幾顆綠光
-      case 'leafback': this.fx.shards(e.x * U, 0.8, '#7fd86e', 3, 1.5, z); break;   // 竹葉飛回手上
       case 'grab': { const p = S.p[e.s]; this.fx.spark((p.x + p.face * 300) * U, CHARS[p.ch].h * U * 0.6, 0, '#ffffff', p.z * U); break; }
       case 'dizzy': { const p = S.p[e.s]; this.fx.shards(p.x * U, CHARS[p.ch].h * U, '#ffe98a', 8, 2.5, p.z * U); break; }
       case 'land':
@@ -992,11 +990,10 @@ export class View {
       }
       return;
     }
-    if (q.look === 'leaf') {                             // 竹葉：平平地自己轉著飛（迴旋刀），拖一點綠光
+    if (q.look === 'leaf') {                             // 竹葉（坐禪葉陣射出去的）：平平地自己轉著飛，拖一點綠光
       m.rotation.set(0.35, q.t * 0.85 + q.id, 0);
       m.scale.setScalar(0.95);
       if (q.t % 3 === 0) this.fx.trail(x - Math.sign(q.vx || 1) * 0.12, y, '#9fe07a', 0.5, z, 0.06);
-      if (q.rt && q.t === q.rt) this.fx.speck(x, y, '#e8ffd8', 0.8, z, 0, 0.5);   // 轉回來那一刻亮一下
       return;
     }
     if (q.look === 'kunai') {
@@ -1088,28 +1085,35 @@ export class View {
       if (v.fxT % 10 === 0) this.fx.speck(x + (Math.random() - 0.5) * 0.5, by(), '#fff099', 0.6, z, -1.8, 0.7);
     }
   }
-  // 竹僧：化勁架著的時候兩掌之間一圈青綠的氣在轉；鐵肚功彈返的那段肚子前一圈光；旋葉腿、萬葉歸宗身邊捲著竹葉
+  // 竹僧：化勁架著的時候兩掌之間一圈青綠的氣在轉；坐禪葉陣竹葉繞著身體轉；一覺醒來打呼冒泡、滾的時候揚土；
+  // 醉倒撲到地上、躺著滾揚一點土；坐著躺著（被動懶回魔快）偶爾冒一顆綠光
   pandaFx(S, p, v, m, C) {
-    if (p.ch !== 'panda' || !m) return;
+    if (p.ch !== 'panda') return;
     const x = p.x * U, z = p.z * U, c = C.pal?.[0] || C.color;
+    if (!m) {
+      if (p.act === 'lie' && (p.vx || p.vz) && v.fxT % 4 === 0) this.fx.dust(x, 0, 2, '#7a6a58', z);
+      if ((p.act === 'sit' || p.act === 'lie') && p.mp < 1000 && v.fxT % 24 === 0) this.fx.motes(x, (p.act === 'sit' ? 0.8 : 0.45), c, 1, z, 0.3);
+      return;
+    }
     if (m.catch && p.t >= m.catch.on[0] && p.t <= m.catch.on[1] && v.fxT % 2 === 0) {
       const y = (p.y + C.h * 0.62) * U, a = this.clock * 9;
       this.fx.glow(x + p.face * 0.35, y, c, 0.9, z, 0.12);
       this.fx.speck(x + p.face * (0.35 + 0.22 * Math.cos(a)), y + 0.22 * Math.sin(a), '#e8ffd8', 0.5, z, 0, 0.3);
     }
-    if (m.rf && p.t >= m.rf[0] && p.t <= m.rf[1] && v.fxT % 3 === 0) this.fx.shock(x + p.face * 0.45, (p.y + C.h * 0.4) * U, '#ffe6a8', 1.2, z, 0.14);
-    const swirl = (m.id === 'leafkick' && p.t <= m.hits[m.hits.length - 1].on[1]) || (m.id === 'leafstorm' && p.t >= 2 && p.t <= m.hits[m.hits.length - 1].on[1] + 4);
-    if (swirl) {
-      for (let i = 0; i < 2; i++) {
-        const a = this.clock * 14 + i * Math.PI + p.t * 0.3, r = 0.55 + 0.15 * Math.sin(p.t * 0.7 + i);
-        this.fx.speck(x + Math.cos(a) * r, (p.y + C.h * (0.2 + 0.6 * ((p.t * 0.13 + i * 0.5) % 1))) * U, i ? '#7fd86e' : '#3f9a3c', 0.7, z + Math.sin(a) * r * 0.6, 0.6, 0.5);
+    if (m.id === 'zen' && p.t >= 4 && p.t < m.proj.at) {           // 竹葉繞身轉
+      for (let i = 0; i < 3; i++) {
+        const a = this.clock * 11 + (i * Math.PI * 2) / 3, r = 0.95;
+        this.fx.speck(x + Math.cos(a) * r, (0.35 + 0.25 * Math.sin(a * 0.5 + i)), i ? '#7fd86e' : '#3f9a3c', 0.8, z + Math.sin(a) * r * 0.7, 0.4, 0.35);
       }
-      if (m.id === 'leafstorm' && p.t === m.hits[m.hits.length - 1].on[0]) {   // 最後一掌：葉子往前轟出去
-        const y = (p.y + C.h * 0.55) * U, fx = x + p.face * 0.7;
-        this.fx.shards(fx, y, '#7fd86e', 24, 7, z); this.fx.shards(fx, y, '#3f9a3c', 12, 5, z);
-        this.fx.shock(fx, y, c, 2.8, z, 0.3); this.fx.trail(fx + p.face * 0.8, y, '#e8ffd8', 2.2, z, 0.2);
-      }
+      if (p.t === 4) this.fx.wave(x, z, '#9fe07a', 1.6, 0.35);
     }
+    if (m.id === 'nap') {
+      const wake = m.vx[1][0], fin = m.hits[m.hits.length - 1].on[0];
+      if (p.t > 4 && p.t < wake && v.fxT % 6 === 0) this.fx.motes(x - p.face * 0.35, 0.75 + (p.t % 18) * 0.02, '#e8f4ff', 1, z, 0.5);   // 打呼
+      if (p.t >= wake && p.t < fin && v.fxT % 2 === 0) this.fx.dust(x, 0, 2, '#7a6a58', z);
+      if (p.t === fin) { this.fx.wave(x, z, c, 3.2, 0.45); this.fx.shards(x, 0.6, '#7fd86e', 18, 6, z); this.shake = Math.max(this.shake, 0.06); }
+    }
+    if (m.id === 'zuipu' && p.t === m.hits[0].on[0] + 2) { this.fx.dust(x + p.face * 0.6, 0, 7, '#7a6a58', z); this.shake = Math.max(this.shake, 0.04); }
   }
   // 劉猩（核汙染）：核汙吐息前搖時銀背從腰往肩膀一節一節亮起、接著從嘴噴出一條光束（白芯＋毒綠外圈，照 az 往前後擺）；
   // 臨界滿了銀背一直發光；熔毀重拳上鉤、落塵墜、末日核墜俯衝拖毒綠的尾光

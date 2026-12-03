@@ -46,7 +46,7 @@ const lvOf = (A) => (A.mob ? MOB[Math.min(A.lv, MOB.length - 1)] : LV[A.lv]);
 export function newAI(lv, seed, mob = 0) {
   return { lv: Math.max(0, Math.min(LV_MAX, lv | 0)), mob: mob ? 1 : 0, r: (seed >>> 0) || 1, q: [], plan: 'walk', pt: 0, tgt: -1, seen: -1, seenP: -1, seenJ: -1, gt: 0, chain: 0, cx: -1, gc: 0, last: 0, eng: 0, seenF: -1, fg: 0, iw: 0,
     tok: 0, rest: 0, wk: 0, wkS: -1, pd: 0, bj: -1, bjAt: -1, ig: 0, ib: 0, sx: 1, sxT: -1, fz: 0, esc: 0,
-    pm: [0, 0, 0, 0, 0, 0], ak: 0, akF: -999, hu: 0, ed: 0, edT: 0 };   // pm 被罰過什麼（PN_*）、ak 剛做了哪件事、akF 第幾幀、hu 這次挨打記過了、ed 站在對方手邊上要怎麼辦、edT 想到第幾幀   // tok 攻擊權到第幾幀、rest 退開到第幾幀、wk 躺著要怎麼起來、pd 被格檔過（多用撞飛）、bj 爆氣看過哪一招、ig 正走去撿東西、ib 放棄撿東西到第幾幀、sx 對方在哪一邊（左右差很小時沿用）
+    pm: [0, 0, 0, 0, 0, 0], ak: 0, akF: -999, hu: 0, ed: 0, edT: 0, stT: 0 };   // pm 被罰過什麼（PN_*）、ak 剛做了哪件事、akF 第幾幀、hu 這次挨打記過了、ed 站在對方手邊上要怎麼辦、edT 想到第幾幀   // tok 攻擊權到第幾幀、rest 退開到第幾幀、wk 躺著要怎麼起來、pd 被格檔過（多用撞飛）、bj 爆氣看過哪一招、ig 正走去撿東西、ib 放棄撿東西到第幾幀、sx 對方在哪一邊（左右差很小時沿用）
 }
 
 // 亂數 0–255
@@ -72,7 +72,6 @@ function reachOf(m) {
 // 飛行道具打多遠：直的飛到沒力；拋的算落地那點；打在腳下的照 r
 function projFar(p) {
   if (p.aim) return p.aim.r;
-  if (p.ret) return p.x + p.vx * p.ret;                // 迴旋（飛葉快刀）：飛到轉回來那點
   if (!p.lob) return p.x + p.vx * p.life;
   let y = p.y, vy = p.lob.vy, t = 0;
   while (y > 0 && t < p.life) { y += vy; vy -= p.lob.g; t++; }
@@ -103,7 +102,7 @@ function kitOf(C) {
     hurl: C.specials.filter((s) => kind(s) === 'hurl'),             // 拔東西丟（鼻象拔石頭）：中距離、前後對齊了丟
     heal: C.specials.filter((s) => s.m.spawn),                       // 放吃的（臘腸狗埋骨頭）：血少、離得遠的時候放，之後撿起來吃（itemAI）
     cnt: C.specials.filter((s) => kind(s) === 'cnt'),               // 當身（竹僧化勁）：看到拳腳快打到了才架（react）
-    rf: C.specials.filter((s) => s.m.rf),                            // 彈返（竹僧鐵肚功）：直直飛來的飛行道具快到了才挺肚子（react）
+    low: C.specials.filter((s) => s.m.hurt && s.m.hurt[3] < 600),   // 一出手就倒在地上（竹僧倒掛）：直直飛來的飛行道具快到了才倒（react）
     jump: C.ai?.jump ?? 0,           // 愛跳多少（想下一步時「跳」的份量多這麼多；青蛙）
     flank: C.ai?.flank ?? 0,         // 繞背（狐狸）：對方面向我的時候先往前後錯開、跑到背後才出手
     keep: C.ai?.keep ?? 0,   // 喜歡站多遠（身體之間的空隙）；角色表可以寫 ai: { keep }。站遠吐泡泡的海牛試過，會被胖鼠衝進來打爆（沒有脫身的辦法）
@@ -441,11 +440,14 @@ function decide(S, f, A) {
     const wrong = f.face !== sx;
     return BD | (wrong && (S.f & 1) ? tw : 0);
   }
+  if (f.act === 'sit' || f.act === 'lie') return stanceAI(S, f, A, L, K, R, o, rx, adz, tw, aw);
   if (!CAN_ACT.has(f.act)) return 0;
 
   // ---------- 看到對方要打過來 ----------
   const r = react(S, f, A, L, K, tw, aw, sx);
   if (r >= 0) return r;
+  // 有架勢的（竹僧）：魔力少、對方離得遠，蹲著坐下去養（被動懶）
+  if (C.stance && rx > 1800 && f.mp < 300 && !o.air && rnd(A) < 24) { A.q = Array(C.stance.sit.hold + 4).fill(BS); return A.q.shift(); }
 
   // ---------- 場地機關：甲板炮前面排了一排敵人就去點（排在擋拳後面：走過去的路上照樣會擋）----------
   const tb = trapAI(S, f, A);
@@ -739,6 +741,35 @@ function punishable(o) {
   return o.t > last + 4 && m.total - o.t > 6;
 }
 
+// 坐著、躺著（竹僧）：攻跳防是架勢表的另一套，不能防。對方跳過來就按跳（起身踢、鯉魚打挺，起手打不到）；手長範圍內打（攻一路接）；
+// 對方出招快打到了：打不到現在這個框的（打得高的）不動等他揮空，坐著的往後一倒閃掉，打得到的用跳（起手打不到）頂回去或滾開；
+// 坐著魔力不滿、對方遠就繼續坐（被動回魔快）；其他時候起來（坐著按方向、躺著按防坐起來，對方在身邊就鯉魚打挺）
+function stanceAI(S, f, A, L, K, R, o, rx, adz, tw, aw) {
+  const St = kit(f).C.stance[f.act], last = A.last, sit = f.act === 'sit', top = St.hurt[3];
+  if (S.f < A.stT) return 0;                                   // 剛想過：等一下（不然每幀都換主意）
+  A.stT = S.f + (L.think >> 2);
+  const near = rx < 800 && adz < 320;
+  const up = sit ? tw : near && !(last & BJ) ? BJ | tw : last & BD ? 0 : BD;
+  if (LYING.has(o.act)) return up;                             // 對方倒著：先起來（躺在旁邊會吃起身攻擊）
+  if (punishable(o) && rnd(A) < L.punish) {
+    const s = pickRush(S, f, A, L, K, R, rx, adz, false);
+    if (s) { A.q = cmd(s, tw); return A.q.shift(); }
+  }
+  if ((o.air || o.y > 300) && rx < 900 && adz < 320 && !(last & BJ) && rnd(A) < L.aa) return BJ | tw;
+  const m = moveOf(o), r = m ? reachFor(o)[m.id] : null;
+  if (r && m.hits.length && o.t <= r.end && rx < r.far + 100 && adz < r.zr + 100 && (f.x - o.x) * o.face >= -100 && rnd(A) < L.dodge * 4 + L.guard) {
+    if (m.hits.every((h) => h.box[1] >= top)) return 0;       // 打得高，打不到現在的框：不動等他揮空
+    if (sit && m.hits.every((h) => h.box[1] >= kit(f).C.stance.lie.hurt[3])) return BD;   // 往後一倒就過去了
+    if (!(last & BJ) && rnd(A) < 160) return BJ | tw;          // 起手打不到的那一下頂回去
+    if (!sit) { A.q = Array(12).fill(aw); return A.q.shift(); }
+    return tw;
+  }
+  const rA = R[St.A];
+  if (rA && rx <= rA.far - 40 && adz <= rA.zr - 60 && !(last & BA)) return BA | (f.face === (o.x > f.x ? 1 : -1) ? 0 : tw);
+  if (sit && f.mp < 400 && rx > 1500 && !o.air) return 0;      // 魔力不滿、對方遠：坐著養
+  return up;
+}
+
 // 看到攻擊：擋、閃、或對空。看到了才算（每一招、每一顆泡泡、每一跳只反應一次），沒看到就照計畫走
 function react(S, f, A, L, K, tw, aw, sx) {
   for (const e of S.p) {
@@ -822,10 +853,10 @@ function react(S, f, A, L, K, tw, aw, sx) {
       if (v < L.guard + L.dodge * 3) { const w = Math.max(0, ((d - 900) / Math.max(1, Math.abs(q.vx))) | 0); A.q = [...Array(Math.min(20, w)).fill(0), BJ | tw]; return A.q.shift(); }
       continue;
     }
-    const rs = !q.lob && !q.aim && K.rf.find((o) => f.mp >= o.m.mp);   // 鐵肚功：算好到的時間挺肚子彈回去
-    if (rs && rnd(A) < L.sp && d > 500) {
-      const at = ((d - CHARS[f.ch].w) / Math.max(1, Math.abs(q.vx))) | 0, mid = 3 + ((rs.m.rf[0] + rs.m.rf[1]) >> 1);
-      if (at >= 3 + rs.m.rf[0]) { A.q = [...Array(Math.max(0, at - mid)).fill(0), ...cmd(rs, q.vx > 0 ? LEFT : RIGHT)]; return A.q.shift(); }
+    const ls = !q.lob && !q.aim && q.y - q.h > 600 && K.low.find((o) => f.mp >= o.m.mp);   // 倒掛：算好到的時間倒下去，飛行道具從身上過去
+    if (ls && rnd(A) < L.sp && d > 500) {
+      const at = ((d - CHARS[f.ch].w) / Math.max(1, Math.abs(q.vx))) | 0;
+      if (at >= 4) { A.q = [...Array(Math.max(0, at - 6)).fill(0), ...cmd(ls, q.vx > 0 ? LEFT : RIGHT)]; return A.q.shift(); }
     }
     if (v < L.guard) { A.gt = 18 + (d / Math.max(1, Math.abs(q.vx)) | 0); return BD | (f.face !== sx ? tw : 0); }
     if (v < L.guard + L.dodge * 2) { const zd = f.z > 0 ? UP : DOWN; A.q = Array(16).fill(zd); return zd; }

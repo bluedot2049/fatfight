@@ -4,7 +4,7 @@
 // 鍵盤為主（方向＋攻確定、跳／Esc 返回），滑鼠也點得到。
 
 import { navOf, KEYMAP, keyName, device } from './keys.js';
-import { ROSTER } from '../sim/chars/index.js';
+import { ROSTER, MOVES } from '../sim/chars/index.js';
 import { SYS_LIST } from '../sim/moves.js';
 import { play } from './sfx.js';
 import { gt } from './gt.js';
@@ -344,6 +344,15 @@ export function selectScreen({ mode, side = 0, coop = false, done, back, onPick,
 const TOUCH_SYS = { '→→': ['搖桿推到底', '跑'], '攻跳 同按': ['攻◆跳', '撞飛'], '跳防 同按': ['防◆跳', '翻滾'], '蹲＋攻': ['蹲→攻', '下段'] };
 const sysList = () => (device.touch ? SYS_LIST.map(([t, rows]) => [t, rows.map((r) => TOUCH_SYS[r[0]] || r)]) : SYS_LIST);
 
+// 有架勢的（竹僧）：坐、躺各一列，怎麼進去、攻跳防各出什麼、按方向做什麼
+function stanceRows(c) {
+  const M = MOVES[c.id], S = c.stance, nm = (id) => M[id].name;
+  const keys = (st, dir) => ['攻', '跳', '防'].map((b) => `<b>${withKeys(b)}</b> ${nm(st[{ 攻: 'A', 跳: 'J', 防: 'D' }[b]])}`).join('　') + `　方向 ${dir}`;
+  return `<tr><th colspan="3">架勢（坐著、躺著不能防）</th></tr>
+      <tr><td>坐</td><td><span class="cmd"><b>${withKeys('蹲')}</b> 按住</span></td><td class="note">${keys(S.sit, '起來')}</td></tr>
+      <tr><td>躺</td><td><span class="cmd">坐著 <b>${withKeys('防')}</b></span></td><td class="note">${keys(S.lie, '滾')}</td></tr>`;
+}
+
 // 招式表：上面一排頭像（選角卡上每隻一格＋共通），一次看一頁；cur＝先開哪隻（對戰中是自己那隻）。換頁用 moveListTab
 export function moveListHtml(cur) {
   const at = ROSTER.some((c) => c.id === cur) ? cur : ROSTER[0].id;
@@ -356,6 +365,7 @@ export function moveListHtml(cur) {
       <h3><i class="gem"></i>${c.full}</h3>
       <table><tr><th colspan="3">必殺技（→＝左右皆可）</th></tr>${c.specials.map(row).join('')}
       <tr><th colspan="3">超必殺技</th></tr>${c.supers.map(row).join('')}
+      ${c.stance ? stanceRows(c) : ''}
       ${c.pas ? `<tr><th colspan="3">被動</th></tr><tr><td>${c.pas.name}</td><td></td><td class="note">${c.pas.note}</td></tr>` : ''}</table>`, palStyle(c.id))).join('')}
     ${page('sys', `<h3><i class="gem"></i>共通</h3><div class="sysgrid">${sysList().map(([t, rows]) => `<section><h4>${t}</h4>${rows.map(([c, n]) => `<div><span class="cmd"><b>${withKeys(c)}</b></span><span>${n}</span></div>`).join('')}</section>`).join('')}</div>
     <p class="foot">${device.touch ? '必殺：推方向，依序按防、攻或跳（可從防滑過去）。◆＝兩鍵同按。' : '指令依序輸入，不需同按。'}魔力自動回復，體力低時較快。</p>`)}

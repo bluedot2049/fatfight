@@ -28,6 +28,7 @@ export function hurtBoxes(f) {
   if (m && m.sweep && m.sweep.hurt) return [[-C.w, 0, Math.max(C.w, hitBoxes(m, m.hits[0], f.t, f.sf)[0][2]), C.hc]];   // 長長臘腸：拉長的整條都挨得到
   if (f.act === 'fall') return [[-C.w, 100, C.w, (C.h * 0.6) | 0]];
   if (f.air) return [[-C.w, 0, C.w, (C.h * 0.85) | 0]];
+  if (f.act === 'sit' || f.act === 'lie') return [C.stance[f.act].hurt];   // 坐著、躺著（竹僧）：架勢表的框
   if (f.cr) return [[-C.w, 0, C.w, C.hc]];
   return [[-C.w, 0, C.w, C.h]];
 }
@@ -138,8 +139,6 @@ function applyHit(S, a, d, h, kind, fromX, isProj, m = null) {
       return;
     }
     a.mp = Math.min(MP, a.mp + (own >> 1));
-    const PC = charOf(d).pas;
-    if (PC && PC.k === 'calm' && d.hp > 0) { d.mp = Math.min(MP, d.mp + PC.mp); S.ev.push({ k: 'calm', s: d.i, x: ex, y: ey, z: ez }); }   // 靜心（竹僧）：擋下一下回魔
     const chip = kind === 'n' ? 0 : (h.dmg / 10) | 0;
     d.hp -= chip;
     d.bdef += jd && jd.lock ? (h.bdef * 3) >> 1 : h.bdef;     // 亂按防：破防值多一半
@@ -400,15 +399,15 @@ export function resolveHits(S, booms = []) {
       if (q.pierce && q.hl.includes(d.i)) continue;
       if (!hurtBoxes(d).some((b) => overlap(qb, box(d, b)))) continue;
       // 彈返卡：防禦擋到直直飛的飛行道具，換成他那隊的、往回飛（拋的、地裂、打在腳下的不彈；烏鴉不彈）
-      if (!q.lob && !q.gr && !q.aim && q.mv !== 'crow' && ((charOf(d).rule.rf && guards(d, q.x - q.vx)) || bellyRf(d, q))) {
-        q.team = d.team; q.o = d.i; q.vx = -q.vx; q.vz = -(q.vz || 0); q.life = Math.max(q.life, 40); q.rt = 0; if (q.hl) q.hl = [];
+      if (!q.lob && !q.gr && !q.aim && q.mv !== 'crow' && charOf(d).rule.rf && guards(d, q.x - q.vx)) {
+        q.team = d.team; q.o = d.i; q.vx = -q.vx; q.vz = -(q.vz || 0); q.life = Math.max(q.life, 40); if (q.hl) q.hl = [];
         d.stop = 3;
         S.ev.push({ k: 'clash', x: q.x, y: q.y, z: q.z }, { k: 'cardfx', s: d.i, id: 'reflect', x: q.x, y: q.y, z: q.z });
         break;
       }
       if (q.pierce) {                                    // 聲波：穿過去，每個人打一次
         q.hl.push(d.i);
-        applyHit(S, S.p[q.o], d, { dmg: q.dmg, fall: q.fall, bdef: q.bdef ?? 30, hs: 19, stop: q.kd ? 9 : 5, dvx: q.dvx ?? 16, dvy: q.dvy ?? 50, kd: q.kd ?? 0, fire: q.fire, y: q.y, mv: q.mv }, 'sp', q.x - q.vx, true);
+        applyHit(S, S.p[q.o], d, { dmg: q.dmg, fall: q.fall, bdef: 30, hs: 19, stop: q.kd ? 9 : 5, dvx: q.dvx ?? 16, dvy: q.dvy ?? 50, kd: q.kd ?? 0, fire: q.fire, y: q.y, mv: q.mv }, 'sp', q.x - q.vx, true);
         continue;
       }
       q.life = 0;
@@ -421,12 +420,6 @@ export function resolveHits(S, booms = []) {
       break;
     }
   }
-}
-
-// 鐵肚功（招式的 rf）：那段時間正面飛來的飛行道具彈回去
-function bellyRf(d, q) {
-  const m = d.act === 'atk' ? moveOf(d) : null;
-  return !!(m && m.rf && d.t >= m.rf[0] && d.t <= m.rf[1] && (q.x - q.vx - d.x) * d.face >= 0);
 }
 
 // 地裂：竄的時候碰到敵人就原地炸開；炸開的柱子裡每個人打一次（往上彈）。火球落地的火、火焰爆擊的火柱也走這裡（只有炸開那段）
@@ -492,7 +485,6 @@ function peelHit(S, q) {
 }
 
 const CURL = [3, -2, 1, -3, 2, -1, 3, -2];
-const RET_R = 320;          // 迴旋的飛行道具飛到出手的人這麼近就收掉
 export function moveProjectiles(S) {
   for (const q of S.pr) {
     if (q.pl) {
@@ -534,16 +526,6 @@ export function moveProjectiles(S) {
       q.vx -= (q.vz * k) >> 6; q.vz += (vx * k) >> 6;
     }
     if (q.gw) { q.w += q.gw; q.h += q.gw; }             // 越滾越大（豪火球）
-    if (q.rt) {                                          // 迴旋（飛葉快刀）：飛到 rt 幀轉回來追出手的人，回程每個人再打一次；回到身邊收掉
-      const a = S.p[q.o];
-      if (q.t === q.rt) q.hl = [];
-      if (q.t >= q.rt) {
-        const want = a.x > q.x ? q.rv : -q.rv;
-        q.vx += Math.max(-q.ra, Math.min(q.ra, want - q.vx));
-        q.vz = Math.max(-q.ra, Math.min(q.ra, (a.z - q.z) >> 3));
-        if (q.t > q.rt + 8 && Math.abs(a.x - q.x) < RET_R && Math.abs(a.z - q.z) < RET_R) { q.life = 0; S.ev.push({ k: 'leafback', s: q.o, x: q.x, z: q.z, id: q.id }); continue; }
-      }
-    }
     q.x += q.vx; q.z += q.vz || 0; q.t++; q.life--;
     if (q.lob) {
       q.y += q.vy; q.vy -= q.g;
