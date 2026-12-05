@@ -505,21 +505,24 @@ KIT.gorilla = {
     else { tone(t, 0.14, 160, 65, 0.45); noise(t, 0.08, 780, 1, 0.22, 'lowpass'); }
   },
 };
-// 竹僧（醉拳）：打個嗝往前撲、屁股坐地「咚」、往後一倒「碰」、竹葉沙沙繞一圈、化勁接住是清亮的一聲磬、打呼
+// 竹僧（醉拳）：醉八仙打個嗝、醉倒往前撲、屁股坐地「咚」、往後一倒「碰」、竹葉沙沙繞一圈、卸住是清亮的一聲磬、打滾、打呼
 const hic = (t, g = 0.16) => { tone(t, 0.07, 260, 520, g, 'triangle'); noise(t, 0.05, 900, 1.2, g * 0.6, 'bandpass', 1400); };   // 嗝
 const thud = (t, g = 0.5) => { tone(t, 0.18, 120, 50, g); noise(t, 0.1, 380, 0.8, g * 0.5, 'lowpass'); };                      // 胖身體碰地
 KIT.panda = {
   sp: {
-    zuipu(t) { hic(t); hic(t + 0.22, 0.12); noise(t + 0.3, 0.25, 700, 0.9, 0.2, 'bandpass', 1800); },
-    huajin(t) { noise(t, 0.35, 900, 0.8, 0.08, 'bandpass', 500, 0.08); },
+    baxian(t) { hic(t); noise(t + 0.08, 0.18, 1400, 1, 0.14, 'bandpass', 2400); },
     zen(t) { thud(t + 0.04, 0.35); tone(t + 0.1, 1.0, 523, 520, 0.06, 'sine', 0.003); for (let i = 0; i < 5; i++) noise(t + 0.15 + i * 0.12, 0.18, 3600, 1, 0.1, 'bandpass', 2200, 0.02); },
     daogua(t) { thud(t + 0.06, 0.45); noise(t + 0.1, 0.22, 1200, 1, 0.22, 'bandpass', 3600); },
   },
   cue: {
-    huajinS: { start(t) { tone(t, 1.0, 1180, 1176, 0.12, 'sine', 0.002); tone(t, 0.8, 1770, 1765, 0.05, 'sine', 0.002); tone(t + 0.05, 0.22, 140, 50, 0.5); noise(t + 0.05, 0.1, 500, 0.9, 0.25, 'lowpass'); } },
-    sitD: { start(t) { thud(t + 0.12, 0.35); } },     // 往後一倒
-    lieD: { start(t) { tone(t, 0.12, 180, 260, 0.1, 'triangle'); } },
-    rise: { start(t) { tone(t, 0.1, 160, 240, 0.08, 'triangle'); } },
+    zuipu: { start(t) { hic(t, 0.12); noise(t + 0.08, 0.25, 700, 0.9, 0.2, 'bandpass', 1800); } },
+    bxJ: { start(t) { noise(t, 0.2, 1200, 1, 0.2, 'bandpass', 3000); tone(t, 0.18, 200, 480, 0.12, 'triangle'); } },
+    xie: { start(t) { noise(t, 0.3, 900, 0.8, 0.06, 'bandpass', 500, 0.08); } },
+    xieS: { start(t) { tone(t, 1.0, 1180, 1176, 0.12, 'sine', 0.002); tone(t, 0.8, 1770, 1765, 0.05, 'sine', 0.002); tone(t + 0.05, 0.22, 140, 50, 0.5); noise(t + 0.05, 0.1, 500, 0.9, 0.25, 'lowpass'); } },
+    sitDn: { start(t) { thud(t + 0.05, 0.3); } },     // 一屁股坐下
+    sitS: { start(t) { thud(t + 0.12, 0.35); } },     // 往後一倒
+    lieD: { start(t) { thud(t, 0.2); noise(t + 0.05, 0.25, 500, 0.8, 0.12, 'lowpass'); } },   // 打滾
+    lieDB: { start(t) { thud(t, 0.2); noise(t + 0.05, 0.25, 500, 0.8, 0.12, 'lowpass'); } },
     lieJ: { start(t) { noise(t, 0.18, 900, 1, 0.2, 'bandpass', 2600); tone(t, 0.16, 180, 420, 0.16, 'triangle'); } },   // 鯉魚打挺彈起來
   },
   shot(t) { noise(t, 0.2, 4200, 1.2, 0.18, 'bandpass', 2600, 0.01); tone(t, 0.06, 1100, 1700, 0.05, 'triangle'); },   // 葉陣射出去

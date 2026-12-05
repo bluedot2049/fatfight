@@ -85,12 +85,17 @@ export const DEMOS = {
     { id: 'skyfall', name: '末日核墜', kind: 'su', d: 2800, in: cmd(UP, BJ), len: 160 },
   ],
   panda: [
-    ...normals({ cw: 7, combo: 850, crouch: 750, cd: 950, run: 2600, runN: 5, jump: 1600, jumpN: 12, dash: 3200, dashN: 4 }),
-    // 架勢：蹲久了坐下，坐著攻攻攻（坐戳、坐肘、起身踢）；坐著防往後倒、躺著滾過去、臥踢、鯉魚打挺
-    { id: 'sit', name: '坐下・坐著連打', kind: 'n', d: 800, in: [...H(BS, 24), ...W(4), BA, ...W(10), BA, ...W(12), BA], len: 110 },
-    { id: 'lie', name: '後倒・滾・臥踢', kind: 'n', d: 2000, in: [...H(BS, 24), ...W(4), BD, ...W(14), ...H(RIGHT, 18), ...W(30), BA, ...W(16), BA], len: 170 },   // 滾完等一下再踢：防→方向→攻 45 幀內是醉倒
-    { id: 'zuipu', name: '醉倒', kind: 'sp', d: 1900, in: cmd(RIGHT, BA), len: 90 },
-    { id: 'huajin', name: '化勁', kind: 'sp', d: 820, in: cmd(DOWN, BA), foe: [...W(9), BA], len: 90 },
+    ...normals({ cw: 7, combo: 850, crouch: 750, cd: 950, run: 2600, runN: 5, jump: 1600, jumpN: 12, dash: 3200, dashN: 4 }).filter((d) => d.id !== 'crouch'),
+    // 三層架勢：蹲＝往下一層、跳＝往上一層；打到人按蹲跳換層接下去
+    { id: 'sit', name: '跌坐・坐著連打', kind: 'n', d: 700, in: [BS, ...W(8), BA, ...W(10), BA, ...W(12), BA], len: 100 },
+    { id: 'flow', name: '換層連段', kind: 'n', d: 700, in: [BA, ...W(9), BS, ...W(9), BA, ...W(9), BA], len: 100 },
+    { id: 'sitJ', name: '坐戳・起身踢', kind: 'n', d: 650, in: [BS, ...W(8), BA, ...W(9), BJ], len: 90 },
+    { id: 'xie', name: '卸', kind: 'n', d: 560, in: [BS, ...W(14), BD], foe: [...W(13), BA], len: 90 },
+    { id: 'lie', name: '後倒・臥蹬・剪刀腳', kind: 'n', d: 900, in: [BS, ...W(12), BS, ...W(14), BA, ...W(10), BA], len: 110 },
+    { id: 'roll', name: '打滾繞背', kind: 'n', d: 500, in: [BS, ...W(12), BS, ...W(14), RIGHT, RIGHT | BD, RIGHT], len: 90 },
+    { id: 'baxian', name: '醉八仙', kind: 'sp', d: 900, in: [...cmd(RIGHT, BA), ...W(5), BA, ...W(14), BA], len: 100 },
+    { id: 'zuipu', name: '醉八仙・醉倒', kind: 'sp', d: 900, in: [...cmd(RIGHT, BA), ...W(8), BS], len: 100 },
+    { id: 'bxJ', name: '醉八仙・仙人翻', kind: 'sp', d: 900, in: [...cmd(RIGHT, BA), ...W(5), BA, ...W(13), BJ], len: 100 },
     { id: 'zen', name: '坐禪葉陣', kind: 'sp', d: 900, in: cmd(RIGHT, BJ), len: 90 },
     { id: 'daogua', name: '倒掛', kind: 'sp', ...antiAir() },
     { id: 'nap', name: '一覺醒來', kind: 'su', d: 1500, in: cmd(UP, BJ), len: 150 },

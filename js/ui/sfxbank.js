@@ -33,9 +33,9 @@ export const VOICE = {
     A1: 'paw', A2: 'paw', A3: 'body', crA: 'paw', crB: 'paw', crD: 'paw', CD: 'body', runA: 'body', runS: 'belly', jA: 'paw', dashA: 'body', gA: 'paw', toss: 'body',
     banana: 'body', beam: 'ray', meteor: 'meteor', meteorS: 'meteor', nuke: 'nukefist', nukeup: 'nukefist', skyfall: 'meteor', skyfallS: 'meteor' } },
   panda: { el: 'leaf', size: 1.25, mv: {
-    A1: 'paw', A2: 'paw', A3: 'paw', crA: 'paw', crB: 'paw', crD: 'kick', CD: 'belly', runA: 'belly', runS: 'belly', jA: 'paw', dashA: 'butt', gA: 'paw', toss: 'body',
-    zuipu: 'belly', huajinS: 'palm', zen: 'leafcut', daogua: 'kick', nap: 'palm',
-    sitA: 'paw', sitB: 'paw', sitJ: 'kick', lieA: 'kick', lieJ: 'belly' } },
+    A1: 'paw', A2: 'paw', A3: 'paw', CD: 'belly', runA: 'belly', runS: 'belly', jA: 'paw', dashA: 'butt', gA: 'paw', toss: 'body',
+    baxian: 'palm', bx2: 'paw', bx3: 'palm', zuipu: 'belly', bxJ: 'kick', xieS: 'palm', zen: 'leafcut', daogua: 'kick', nap: 'palm',
+    sitDnA: 'butt', sitA: 'paw', sitB: 'paw', sitC: 'kick', sitJ: 'kick', lieA: 'kick', lieB: 'kick', lieJ: 'belly' } },
 };
 const VARS = { core: 4, hit: 3, sw: 2 };   // 變體數：打中的底四個、每招的材質三個、揮空兩個（另外放的時候音高再雜湊偏一點）
 

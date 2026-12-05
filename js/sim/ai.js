@@ -46,7 +46,7 @@ const lvOf = (A) => (A.mob ? MOB[Math.min(A.lv, MOB.length - 1)] : LV[A.lv]);
 export function newAI(lv, seed, mob = 0) {
   return { lv: Math.max(0, Math.min(LV_MAX, lv | 0)), mob: mob ? 1 : 0, r: (seed >>> 0) || 1, q: [], plan: 'walk', pt: 0, tgt: -1, seen: -1, seenP: -1, seenJ: -1, gt: 0, chain: 0, cx: -1, gc: 0, last: 0, eng: 0, seenF: -1, fg: 0, iw: 0,
     tok: 0, rest: 0, wk: 0, wkS: -1, pd: 0, bj: -1, bjAt: -1, ig: 0, ib: 0, sx: 1, sxT: -1, fz: 0, esc: 0,
-    pm: [0, 0, 0, 0, 0, 0], ak: 0, akF: -999, hu: 0, ed: 0, edT: 0, stT: 0 };   // pm 被罰過什麼（PN_*）、ak 剛做了哪件事、akF 第幾幀、hu 這次挨打記過了、ed 站在對方手邊上要怎麼辦、edT 想到第幾幀   // tok 攻擊權到第幾幀、rest 退開到第幾幀、wk 躺著要怎麼起來、pd 被格檔過（多用撞飛）、bj 爆氣看過哪一招、ig 正走去撿東西、ib 放棄撿東西到第幾幀、sx 對方在哪一邊（左右差很小時沿用）
+    pm: [0, 0, 0, 0, 0, 0], ak: 0, akF: -999, hu: 0, ed: 0, edT: 0, stT: 0, stR: -1, stG: 0, br: 0, brF: -1, stIn: '', stay: 0 };   // pm 被罰過什麼（PN_*）、ak 剛做了哪件事、akF 第幾幀、hu 這次挨打記過了、ed 站在對方手邊上要怎麼辦、edT 想到第幾幀   // tok 攻擊權到第幾幀、rest 退開到第幾幀、wk 躺著要怎麼起來、pd 被格檔過（多用撞飛）、bj 爆氣看過哪一招、ig 正走去撿東西、ib 放棄撿東西到第幾幀、sx 對方在哪一邊（左右差很小時沿用）
 }
 
 // 亂數 0–255
@@ -377,6 +377,12 @@ function decide(S, f, A) {
   const m = moveOf(f);
   if (m) {
     if (f.t === 0 && m.kind === 'n') A.chain++;
+    // 分岔（醉八仙）：一出招就想好走哪條，窗口開了按
+    if (m.branch) {
+      if (A.brF !== S.f - f.t) { A.brF = S.f - f.t; const v = rnd(A); A.br = m.branch.A && v < 150 ? BA : v < 210 || !m.branch.A ? (v & 1 ? BS : BJ) : 0; }
+      if (A.br && f.t >= m.branch.on[0] - 3 && f.t <= m.branch.on[1] && !(A.last & A.br)) return A.br | tw;
+      return tw;
+    }
     if (m.kind === 'n' && f.con === 1 && m.cancel) {
       if (A.chain > L.combo && A.cx !== A.chain) {      // 接夠了：這一拳只想一次要不要接必殺
         A.cx = A.chain;
@@ -385,8 +391,14 @@ function decide(S, f, A) {
       }
       const last = m.hits[m.hits.length - 1].on[1];
       const stiff = CHARS[o.ch].armor && !HELPLESS.has(o.act);            // 打在打不動的身上：對方沒硬直，不接下一拳（接了會被換到）
-      if (!stiff && A.chain <= L.combo && f.t >= last + 2 && !(A.last & BA)) return BA | tw | (m.cr ? BS : 0);
-      return tw | (m.cr ? BS : 0);
+      const crb = m.cr && !m.flow ? BS : 0;                  // 換層的（竹僧）按蹲是往下一層，接拳不按著蹲
+      if (!stiff && m.flow && A.chain <= L.combo + 1 && f.t >= last + 2 && !(A.last & (BJ | BS))) {   // 換層接下去：坐、躺的往上踢、站著的跌坐
+        const v = rnd(A);
+        if (m.flow.J && v < 110) return BJ | tw;
+        if (m.flow.S && !m.flow.J && v < 90) return BS | tw;
+      }
+      if (!stiff && A.chain <= L.combo && f.t >= last + 2 && !(A.last & BA)) return BA | tw | crb;
+      return tw | crb;
     }
     // 捲住人：會接拳的難度按攻改成掄人（場上有別的敵人在身邊更想掄）
     if (m.grip && m.grip.sw && f.t < m.grip.at - 2 && f.mp >= m.grip.sw.mp && L.combo >= 1 && !(A.last & BA)) {
@@ -447,7 +459,7 @@ function decide(S, f, A) {
   const r = react(S, f, A, L, K, tw, aw, sx);
   if (r >= 0) return r;
   // 有架勢的（竹僧）：魔力少、對方離得遠，蹲著坐下去養（被動懶）
-  if (C.stance && rx > 1800 && f.mp < 300 && !o.air && rnd(A) < 24) { A.q = Array(C.stance.sit.hold + 4).fill(BS); return A.q.shift(); }
+  if (C.stance && rx > 1100 && f.mp < 600 && !o.air && rnd(A) < (rx > 1800 ? 24 : 10)) return BS;   // 按蹲直接跌坐（中距離也坐：等他打過來卸）
 
   // ---------- 場地機關：甲板炮前面排了一排敵人就去點（排在擋拳後面：走過去的路上照樣會擋）----------
   const tb = trapAI(S, f, A);
@@ -602,7 +614,7 @@ function attack(S, f, A, L, K, R, rx, adz, tw) {
   A.chain = 0;
   const o = S.p[A.tgt];                                   // 對方打不動（機器人）：輕拳沒用，夠得到就用撞飛
   if (o && CHARS[o.ch].armor && !HELPLESS.has(o.act) && v < 90 + (L.punish >> 1) && inR2(R.CD, rx, adz)) { A.q = [0]; return BA | BJ | tw; }   // 越會打的越常想到
-  if (v < 40 && inR2(R.crA, rx, adz)) { A.q = [0]; return BS | BA | tw; }
+  if (v < 40 && inR2(R.crA || R.sitA, rx, adz)) { A.q = [0]; return BS | BA | tw; }   // 竹僧沒有蹲：蹲攻＝跌坐接坐戳
   if (v < 62 + (A.pd ? 70 : 0) && inR2(R.CD, rx, adz)) { A.pd = 0; A.q = [0]; return BA | BJ | tw; }   // 被格檔過：用撞飛剋它
   A.q = [tw];
   return BA | tw;
@@ -741,33 +753,46 @@ function punishable(o) {
   return o.t > last + 4 && m.total - o.t > 6;
 }
 
-// 坐著、躺著（竹僧）：攻跳防是架勢表的另一套，不能防。對方跳過來就按跳（起身踢、鯉魚打挺，起手打不到）；手長範圍內打（攻一路接）；
-// 對方出招快打到了：打不到現在這個框的（打得高的）不動等他揮空，坐著的往後一倒閃掉，打得到的用跳（起手打不到）頂回去或滾開；
-// 坐著魔力不滿、對方遠就繼續坐（被動回魔快）；其他時候起來（坐著按方向、躺著按防坐起來，對方在身邊就鯉魚打挺）
+// 坐著、躺著（竹僧）：攻跳蹲防是架勢表的另一套。對方跳過來就按跳（起身踢、鯉魚打挺，起手打不到）；手長範圍內打（攻一路接）；
+// 拳腳快打到了：打得高打不到現在的框就不動等他揮空，坐著的按防卸（打到那一刻落在接的時間裡），躺著的按防滾開（會算的滾過去繞背）；
+// 魔力不滿、對方遠就繼續坐、躺（被動回魔快）；其他時候按跳起來
 function stanceAI(S, f, A, L, K, R, o, rx, adz, tw, aw) {
-  const St = kit(f).C.stance[f.act], last = A.last, sit = f.act === 'sit', top = St.hurt[3];
+  const C = kit(f).C, St = C.stance[f.act], last = A.last, sit = f.act === 'sit', top = St.hurt[3];
+  const m = moveOf(o), r = m ? reachFor(o)[m.id] : null;
+  const coming = r && m.hits.length && o.t <= r.end && rx < r.far + 100 && adz < r.zr + 100 && (f.x - o.x) * o.face >= -100;
+  if (coming && o.t >= L.react) {                              // 看到出招（每一招想一次要不要理）：照時間算，不等下一次想
+    const key = o.i * 65536 + ((S.f - o.t) & 0xffff), k = r.first - o.t + o.stop;   // k：幾幀後打到
+    if (key !== A.stR) { A.stR = key; A.stG = rnd(A) < L.dodge * 4 + L.guard ? 1 : 0; }
+    if (m.hits.every((h) => h.box[1] >= top)) return 0;       // 打得高，打不到現在的框：不動等他揮空
+    if (k >= 0 && A.stG) {
+      if (sit) {
+        const on = C.stance && kit(f).M[St.D].catch?.on;
+        if (on && !m.flash && m.kind !== 'su' && !m.hits.some((h) => h.grab || h.ub)) {
+          if (k > ((on[0] + on[1]) >> 1)) return 0;              // 還早：等一下再架
+          if (!(last & BD)) { A.stG = 0; A.stT = S.f + 12; return BD; }
+        }
+        if (!(last & BJ)) { A.stG = 0; return BJ | tw; }       // 接不到的：起身踢頂回去（起手打不到）
+      } else {
+        if (!(last & BD)) { A.stG = 0; A.stT = S.f + 12; return BD | (L.wise > 128 && rnd(A) < 120 ? tw : 0); }   // 打滾：會算的滾過去繞背
+      }
+    }
+  }
+  if (A.stIn !== f.act + (S.f - f.t)) { A.stIn = f.act + (S.f - f.t); A.stay = S.f + (sit ? 50 : 24) + ((rnd(A) * (sit ? 150 : 70)) >> 8); }   // 一進架勢就想好賴多久
   if (S.f < A.stT) return 0;                                   // 剛想過：等一下（不然每幀都換主意）
   A.stT = S.f + (L.think >> 2);
   const near = rx < 800 && adz < 320;
-  const up = sit ? tw : near && !(last & BJ) ? BJ | tw : last & BD ? 0 : BD;
-  if (LYING.has(o.act)) return up;                             // 對方倒著：先起來（躺在旁邊會吃起身攻擊）
+  if (LYING.has(o.act)) return sit && rx > 1200 && f.mp < 400 ? 0 : BJ;   // 對方倒著：起來（坐著、對方遠、魔力不滿就多坐一下）
   if (punishable(o) && rnd(A) < L.punish) {
     const s = pickRush(S, f, A, L, K, R, rx, adz, false);
     if (s) { A.q = cmd(s, tw); return A.q.shift(); }
   }
   if ((o.air || o.y > 300) && rx < 900 && adz < 320 && !(last & BJ) && rnd(A) < L.aa) return BJ | tw;
-  const m = moveOf(o), r = m ? reachFor(o)[m.id] : null;
-  if (r && m.hits.length && o.t <= r.end && rx < r.far + 100 && adz < r.zr + 100 && (f.x - o.x) * o.face >= -100 && rnd(A) < L.dodge * 4 + L.guard) {
-    if (m.hits.every((h) => h.box[1] >= top)) return 0;       // 打得高，打不到現在的框：不動等他揮空
-    if (sit && m.hits.every((h) => h.box[1] >= kit(f).C.stance.lie.hurt[3])) return BD;   // 往後一倒就過去了
-    if (!(last & BJ) && rnd(A) < 160) return BJ | tw;          // 起手打不到的那一下頂回去
-    if (!sit) { A.q = Array(12).fill(aw); return A.q.shift(); }
-    return tw;
-  }
   const rA = R[St.A];
   if (rA && rx <= rA.far - 40 && adz <= rA.zr - 60 && !(last & BA)) return BA | (f.face === (o.x > f.x ? 1 : -1) ? 0 : tw);
-  if (sit && f.mp < 400 && rx > 1500 && !o.air) return 0;      // 魔力不滿、對方遠：坐著養
-  return up;
+  if (f.mp < 400 && rx > (sit ? 1500 : 1800) && !o.air) return 0;   // 魔力不滿、對方遠：坐著躺著養
+  if (sit && !near && rx < 1500 && rnd(A) < 80) return tw;     // 坐著挪過去
+  if (rx > 700 && S.f < A.stay) return 0;                      // 賴著：等他自己走進來（坐著的卸、躺著的滾）
+  return last & BJ ? 0 : BJ;
 }
 
 // 看到攻擊：擋、閃、或對空。看到了才算（每一招、每一顆泡泡、每一跳只反應一次），沒看到就照計畫走

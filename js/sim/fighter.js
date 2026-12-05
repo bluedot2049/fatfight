@@ -12,12 +12,13 @@ import { useTrap } from './trap.js';
 import { heldItem, pickTry, slidePick, itemAct, keepSipping, dropItem, wear, spawnItem, giveItem, flingItem, hurlItem } from './item.js';
 
 export const FREE = new Set(['stand', 'walk', 'crouch', 'sit', 'lie']);
-// 架勢（角色表的 stance，竹僧）：sit 坐、lie 躺。能動、能出必殺，攻跳防按出 stance 表寫的招（stanceThink），不能防。被打就回到站
+// 架勢（角色表的 stance，竹僧）：sit 坐、lie 躺。能動、能出必殺，攻跳蹲防按出 stance 表寫的招（stanceThink），平常的防禦沒有（防是架勢自己的招）。被打就回到站
 export const STANCES = new Set(['sit', 'lie']);
 const GRAB_TIME = 85;           // 抓住最多幾幀，時間到對方掙脫
 const REL_IV = 22;              // 被抓的人掙脫（或對方鬆手）後幾幀打不到：硬直 9 幀＋能擋、能走開的 13 幀
 export const GUARD_MIN = 4;     // 按一下防至少擋幾幀才放得開
 const CHAIN_BUF = 10;           // 打到人之後接下一拳：這麼久以前按的攻也算（含頓格，連打才不會掉拳）
+const BRANCH_BUF = 16;          // 分岔（醉八仙）：打中的頓格裡先按好的也算
 const HOVER = new Set(['stand', 'walk', 'run', 'brake', 'guard', 'crouch']), FLY_UP = 28;   // 會飛的：哪些狀態會浮回去、每幀升多少
 const MASH_DIZZY = 4, MASH_GRAB = 7;
 // 抓著打接必殺（使用者 2026-11-27）：抓著打第 GA_HIT 幀打中，之後（抓著、或那一拳還沒收完）輸入必殺指令就鬆手直接出招。
@@ -80,16 +81,20 @@ function toStance(f, st) {
   f.cr = st === 'sit' ? 1 : 0;
 }
 
-// 坐著、躺著：必殺照出；攻跳防照架勢表出招；坐著按方向站起來、躺著按方向滾（advance 照方向算）
+// 坐著、躺著：必殺照出；攻＝這層的攻、跳＝往上一層、蹲＝往下一層、防＝這層的防（躺著沒按方向往後滾的是 Db）；按方向在地上挪、滾（advance 照方向算）
 function stanceThink(S, f) {
-  const H = f.H, dx = dirX(H), dz = dirZ(H), St = charOf(f).stance[f.act], M = movesOf(f);
+  const H = f.H, dx = dirX(H), St = charOf(f).stance[f.act], M = movesOf(f);
   let k;
   if (trySpecial(S, f)) return;
-  if ((k = pressed(H, BA)) >= 0) { consume(H, k); if (dx) f.face = dx; startMove(S, f, M[St.A]); return; }
-  if ((k = pressed(H, BJ)) >= 0) { consume(H, k); if (dx) f.face = dx; startMove(S, f, M[St.J]); return; }
-  if ((k = pressed(H, BD)) >= 0) { consume(H, k); startMove(S, f, M[St.D]); return; }
-  if (St.up && (dx || dz)) { if (dx) f.face = dx; startMove(S, f, M[St.up]); return; }
-  if (St.roll && dx) f.face = dx;
+  for (const [b, key] of [[BA, 'A'], [BJ, 'J'], [BS, 'S'], [BD, 'D']]) {
+    if (!St[key] || (k = pressed(H, b)) < 0) continue;
+    consume(H, k);
+    if (b === BD && St.Db && dx !== f.face) { startMove(S, f, M[St.Db]); return; }   // 沒按方向或按著後：往後滾
+    if (dx) f.face = dx;
+    startMove(S, f, M[St[key]]);
+    return;
+  }
+  if (dx) f.face = dx;
 }
 
 export function startMove(S, f, m) {
@@ -342,15 +347,28 @@ export function think(S, f, noInput) {
     }
     // 必殺打到人、最後一下打完：再接別的必殺（地上的才行）
     if (m.kind === 'sp' && m.cancel && f.con === 1 && !f.air && f.t > m.hits[m.hits.length - 1].on[1]) { trySpecial(S, f); return; }
-    if (!m.hits.length && (m.stc || m.id === charOf(f).stance?.sit.up) && trySpecial(S, f)) return;   // 換架勢的那幾下（後倒、坐起、起身）：防那下已經拿去換架勢了，必殺照出
+    if (!m.hits.length && m.stc && trySpecial(S, f)) return;   // 換架勢、架勢的防那幾下（跌坐、後倒、卸、打滾）：防那下可能已經拿去用了，必殺照出
+    // 分岔（醉八仙）：branch.on 這段按攻、跳、蹲就換成那一段（揮空也接得下去）
+    if (m.branch && f.t >= m.branch.on[0] && f.t <= m.branch.on[1]) {
+      for (const [b, key] of [[BA, 'A'], [BJ, 'J'], [BS, 'S']]) {
+        if (m.branch[key] && (k = pressed(H, b, BRANCH_BUF)) >= 0) { consume(H, k); faceInput(S, f); startMove(S, f, movesOf(f)[m.branch[key]]); return; }
+      }
+    }
     if (m.kind === 'n' && !m.air && f.t <= 2 && tryCombo(S, f)) return;     // 剛出拳兩幀內補按跳＝撞飛
-    if (m.kind === 'n' && !m.air && m.cancel && !f.con && f.t >= ((m.total * 2) / 3 | 0) && whiffCancel(S, f)) return;
+    if (m.kind === 'n' && !m.air && m.cancel && !m.stc && !f.con && f.t >= ((m.total * 2) / 3 | 0) && whiffCancel(S, f)) return;
     if (m.kind !== 'n' || !f.con || !m.cancel) return;
     if (trySpecial(S, f)) return;
     const last = m.hits[m.hits.length - 1].on[1];
+    // 換層（竹僧 flow）：拳腳打到人（被擋也算）之後按跳、蹲，換到上一層、下一層接下去
+    if (m.flow && f.t > last + 3) {
+      for (const [b, key] of [[BJ, 'J'], [BS, 'S']]) {
+        if (m.flow[key] && (k = pressed(H, b, CHAIN_BUF)) >= 0) { consume(H, k); faceInput(S, f); startMove(S, f, movesOf(f)[m.flow[key]]); return; }
+      }
+    }
     if (f.t > last + 3 && (k = pressed(H, BA, CHAIN_BUF)) >= 0) {
       consume(H, k);
-      if (m.cr || holding(H, BS)) { faceInput(S, f); startMove(S, f, movesOf(f)[m.next || 'crA']); } else punch(S, f);   // 下段打到人：再按攻就接下一段，不用一直按著蹲
+      const nx = movesOf(f)[m.next || 'crA'];
+      if (nx && (m.cr || holding(H, BS))) { faceInput(S, f); startMove(S, f, nx); } else punch(S, f);   // 下段打到人：再按攻就接下一段，不用一直按著蹲
     }
     return;
   }
@@ -396,9 +414,12 @@ export function think(S, f, noInput) {
   if ((k = pressed(H, BJ)) >= 0) { consume(H, k); f.runJ = 0; f.cr = 0; setAct(f, 'pre'); return; }
   // 蹲下去撿：空手、腳邊有東西。蹲跟攻一起按（同一幀）是下段，不撿
   if (!f.ik && (k = pressed(H, BS)) >= 0 && pressed(H, BA) < 0 && pickTry(S, f, startMove)) { consume(H, k); return; }
+  // 有架勢的（竹僧）：蹲＝跌坐，直接坐下去（沒有蹲）；一起按的攻留著，坐下去就出坐戳
+  const St = !f.ik && charOf(f).stance;
+  if (St && (k = pressed(H, BS)) >= 0) { consume(H, k); if (dx) f.face = dx; startMove(S, f, movesOf(f)[St.sit.dn]); return; }
   if ((k = pressed(H, BA)) >= 0) {
     consume(H, k);
-    if (crouching) { faceInput(S, f); startMove(S, f, movesOf(f).crA); }
+    if (crouching && movesOf(f).crA) { faceInput(S, f); startMove(S, f, movesOf(f).crA); }
     else if (f.ik === 3) { faceInput(S, f); startMove(S, f, movesOf(f).iDrink); }          // 拿著吃的：攻＝吃一口
     else if (f.ik || !useTrap(S, f, startMove)) punch(S, f);   // 站在甲板炮旁邊就點火，不然出拳（撿東西是蹲）
     return;
@@ -411,8 +432,6 @@ export function think(S, f, noInput) {
   if (crouching) {                                                         // 蹲著可以慢慢走（advance 照方向鍵算），面向照走的方向
     if (f.act !== 'crouch') setAct(f, 'crouch');
     f.cr = 1;
-    const st = charOf(f).stance;
-    if (st && !dx && !dz && f.t >= st.sit.hold) toStance(f, 'sit');     // 有架勢的（竹僧）：蹲著不動一陣子就坐下
     return;
   }
   f.cr = 0;
@@ -548,7 +567,8 @@ export function advance(S, f) {
   }
 
   switch (f.act) {
-    case 'stand': case 'guard': case 'sit': f.vx = 0; f.vz = 0; break;
+    case 'stand': case 'guard': f.vx = 0; f.vz = 0; break;
+    case 'sit': { const w = C.stance.sit.walk || [0, 0]; f.vx = WALK(w[0]) * dirX(H); f.vz = WALK_Z(w[1]) * dirZ(H); break; }   // 坐著挪屁股
     case 'lie': { const r = C.stance.lie.roll; f.vx = WALK(r[0]) * dirX(H); f.vz = WALK_Z(r[1]) * dirZ(H); break; }   // 躺著滾
     case 'walk': f.vx = WALK(C.walkX) * dirX(H); f.vz = WALK_Z(C.walkZ) * dirZ(H); if (f.ik === 2) { f.vx >>= 1; f.vz >>= 1; } break;   // 舉著重物走一半
     case 'crouch': f.vx = (WALK(C.walkX) * dirX(H)) >> 1; f.vz = (WALK_Z(C.walkZ) * dirZ(H)) >> 1; break;   // 蹲走：走路的一半

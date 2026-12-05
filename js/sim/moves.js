@@ -104,6 +104,11 @@ import { MAG_L, MAG_H } from './const.js';
 //         坐：蹲著不動 hold 幀坐下，按方向出 up 那招（站起來）；躺：按方向滾（roll [左右, 前後] 多快）。攻跳防出 A J D 那招（寫在 extra），
 //         受擊框換成 hurt；不能防，被打回到站。必殺照出，換架勢那幾招（沒有打擊的）中途也能出必殺
 //   stc   'sit'／'lie'＝這招收完（空中招落地）進這個架勢
+//   竹僧三層架勢（2026-12-05 改）：stance 改成 { sit: { hurt, dn, A, J, S, D, walk }, lie: { hurt, A, J, D, Db, roll } }：三層按法一樣，
+//         攻 A、跳 J（往上一層）、蹲 S（往下一層）、防 D（這層的防；躺著沒按方向或按後出 Db）；站著按蹲直接出 dn（跌坐，沒有蹲）；
+//         坐著按方向挪（walk [左右, 前後]）、躺著滾（roll）。坐著躺著沒有平常的防禦
+//   flow  { J, S }＝拳腳打到人（被擋也算）之後按跳、蹲換成那招（換層接下去）
+//   branch { on, A, J, S }＝出招 on 幀之間按攻、跳、蹲就換成那招（醉八仙的分岔，揮空也接得下去）
 //   被動 lazy { mul }＝坐著、躺著魔力回 mul 倍（竹僧懶）
 //   武器（items.js）：
 //   wpn 1＝打中會磨損手上的武器；edge 1＝打擊框的左右從身體邊緣量（chars/index.js 照角色的 w 往前推，胖的瘦的拿同一把一樣長）
@@ -140,6 +145,7 @@ function tune(m) {
   }
   if (m.peelAct) m.peelAct = { ...m.peelAct, at: T(m.peelAct.at || 0), vx: PROJ_V(m.peelAct.vx || 0), zr: m.peelAct.zr + BOX_Z, ...(m.peelAct.on ? { on: R(m.peelAct.on), r: m.peelAct.r + BOX_X } : {}) };
   if (m.catch) m.catch = { ...m.catch, on: R(m.catch.on) };
+  if (m.branch) m.branch = { ...m.branch, on: R(m.branch.on) };
   if (m.link) m.link = { ...m.link, at: T(m.link.at) };
   if (m.drop) m.drop = { ...m.drop, at: T(m.drop.at) };
   if (m.keep) m.keep = { ...m.keep, at: T(m.keep.at), to: T(m.keep.to) };

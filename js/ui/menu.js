@@ -344,13 +344,15 @@ export function selectScreen({ mode, side = 0, coop = false, done, back, onPick,
 const TOUCH_SYS = { '→→': ['搖桿推到底', '跑'], '攻跳 同按': ['攻◆跳', '撞飛'], '跳防 同按': ['防◆跳', '翻滾'], '蹲＋攻': ['蹲→攻', '下段'] };
 const sysList = () => (device.touch ? SYS_LIST.map(([t, rows]) => [t, rows.map((r) => TOUCH_SYS[r[0]] || r)]) : SYS_LIST);
 
-// 有架勢的（竹僧）：坐、躺各一列，怎麼進去、攻跳防各出什麼、按方向做什麼
+// 有架勢的（竹僧）：三層按法一樣（攻、防、跳往上、蹲往下），站、坐、躺各一列寫各出什麼；最後一列寫換層接招
 function stanceRows(c) {
   const M = MOVES[c.id], S = c.stance, nm = (id) => M[id].name;
-  const keys = (st, dir) => ['攻', '跳', '防'].map((b) => `<b>${withKeys(b)}</b> ${nm(st[{ 攻: 'A', 跳: 'J', 防: 'D' }[b]])}`).join('　') + `　方向 ${dir}`;
-  return `<tr><th colspan="3">架勢（坐著、躺著不能防）</th></tr>
-      <tr><td>坐</td><td><span class="cmd"><b>${withKeys('蹲')}</b> 按住</span></td><td class="note">${keys(S.sit, '起來')}</td></tr>
-      <tr><td>躺</td><td><span class="cmd">坐著 <b>${withKeys('防')}</b></span></td><td class="note">${keys(S.lie, '滾')}</td></tr>`;
+  const keys = (st, dir) => [['攻', 'A'], ['防', 'D'], ['跳', 'J'], ['蹲', 'S']].filter(([, k]) => st[k]).map(([b, k]) => `<b>${withKeys(b)}</b> ${nm(st[k])}`).join('　') + `　方向 ${dir}`;
+  return `<tr><th colspan="3">架勢（攻、防各層不同；跳往上一層、蹲往下一層）</th></tr>
+      <tr><td>站</td><td></td><td class="note"><b>${withKeys('攻')}</b> 醉拳連打　<b>${withKeys('防')}</b> 防禦　<b>${withKeys('蹲')}</b> ${nm(S.sit.dn)}</td></tr>
+      <tr><td>坐</td><td><span class="cmd">站著 <b>${withKeys('蹲')}</b></span></td><td class="note">${keys(S.sit, '挪')}</td></tr>
+      <tr><td>躺</td><td><span class="cmd">坐著 <b>${withKeys('蹲')}</b></span></td><td class="note">${keys(S.lie, '滾')}（${nm(S.lie.D)}沒按方向往後）</td></tr>
+      <tr><td>換層</td><td><span class="cmd">拳腳打到</span></td><td class="note">按 <b>${withKeys('跳')}</b>、<b>${withKeys('蹲')}</b> 換層接下去</td></tr>`;
 }
 
 // 招式表：上面一排頭像（選角卡上每隻一格＋共通），一次看一頁；cur＝先開哪隻（對戰中是自己那隻）。換頁用 moveListTab
