@@ -568,14 +568,18 @@ function pandaPose(f, m, id, t, clock) {
     if (t < at + 4) return mix(pray, push, (t - at) / 4);
     return mix(push, SIT, ease(Math.min(1, (t - at - 4) / Math.max(1, E - at - 4))));
   }
-  if (id === 'nap') {                                              // 一覺醒來：躺下去打呼（肚子一起一伏），醒來縮成球往前滾著掃，最後一下張開手腳轉一圈站起來
-    const wake = m.vx[1][0], fin = m.hits[m.hits.length - 1].on[0];
-    if (t < 4) return mix(rest(f), LAY, t / 4);
-    if (t < wake) return over(LAY, { sq: 0.06 * Math.sin(t * 0.5), by: LAY.by + 0.02 * Math.sin(t * 0.5), head: LAY.head - 0.1 });
-    if (t < fin) return over(BASE.crouch, { tumble: (t - wake) * 0.55, sq: -0.15, by: 0.15, aN: 1.3, aF: 1.3, aNz: 0.6, aFz: 0.6 });
-    const sp = { spin: Math.min(1, (t - fin) / 6) * TAU, aN: 1.6, aF: 1.6, aNz: 1.5, aFz: 1.5, lF: 1.2, sq: 0.08, head: -0.2 };
-    if (t < fin + 8) return sp;
-    return mix(over(sp, { spin: TAU }), over(rest(f), { spin: TAU }), ease(Math.min(1, (t - fin - 8) / Math.max(1, E - fin - 8))));
+  if (id === 'chan') {                                             // 萬竹沖天：盤腿合掌浮起來（三圈氣浪時身體一起一伏）→ 吸一口氣挺胸 → 兩掌往天上一推、頭往後仰 → 慢慢落回坐著
+    const H = m.hits, fin = H[H.length - 1].on[0];
+    const lotus = over(SIT, { by: SIT.by + 0.32, aN: 1.45, aF: 1.45, aNz: -0.62, aFz: -0.62, lean: -0.15, head: 0.12, lN: 1.7, lF: 1.6 });
+    if (t < 6) return mix(rest(f), lotus, ease(t / 6));
+    const pull = m.pull.on[0];
+    if (t < pull) { const pb = H.slice(0, 3).some((h) => t >= h.on[0] && t <= h.on[0] + 3) ? -0.06 : 0; return over(lotus, { by: lotus.by + 0.03 * Math.sin(t * 0.4) + pb, sq: pb ? -0.08 : 0 }); }
+    const breathe = over(lotus, { by: lotus.by + 0.08, sq: 0.08, head: -0.2, aN: 1.1, aF: 1.1, aNz: 0.5, aFz: 0.5, lean: -0.3 });
+    if (t < fin) return mix(lotus, breathe, ease(Math.min(1, (t - pull) / Math.max(1, fin - pull))));
+    const blast = over(lotus, { by: lotus.by + 0.12, sq: 0.12, aN: 2.9, aF: 2.9, aNz: 0.25, aFz: 0.25, head: -0.5, lean: -0.35 });
+    if (t < fin + 3) return mix(breathe, blast, (t - fin + 1) / 3);
+    if (t < fin + 14) return blast;
+    return mix(blast, SIT, ease(Math.min(1, (t - fin - 14) / Math.max(1, E - fin - 14))));
   }
   return null;
 }

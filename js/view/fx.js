@@ -236,6 +236,28 @@ export class FX {
   groundRing(x, z, color, size = 2, life = 0.4) {
     this.flat(T.ring, color, x, 0.02, z, life, (o, k) => { o.sx = o.sy = size * (0.15 + 0.85 * (1 - (1 - k) * (1 - k))); o.a = (1 - k) * 0.85; });
   }
+  // 範圍（竹僧終結技）：貼地一個橢圓，寬 w、前後深 d（世界單位），外圈亮、裡面薄薄一層，一下子撐開再淡掉。圈的貼圖半徑是 0.84
+  zone(x, z, w, d, color, life = 0.45) {
+    const R = 1 / 0.84;
+    this.flat(T.disc, color, x, 0.02, z, life * 0.8, (o, k) => { const e = 1 - (1 - k) * (1 - k); o.sx = w * (0.7 + 0.3 * e); o.sy = d * (0.7 + 0.3 * e); o.a = 0.38 * (1 - k); });
+    this.flat(T.ring, color, x, 0.03, z, life, (o, k) => { const e = 1 - (1 - k) * (1 - k); o.sx = w * R * (0.7 + 0.35 * e); o.sy = d * R * (0.7 + 0.35 * e); o.a = 0.95 * (1 - k); });
+    this.flat(T.ring, WHITE, x, 0.04, z, life * 0.5, (o, k) => { o.sx = w * R * (0.7 + 0.2 * k); o.sy = d * R * (0.7 + 0.2 * k); o.a = 0.7 * (1 - k); });
+    this.flat(T.wave, color, x, 0.03, z, life, (o, k) => { const e = 1 - (1 - k) * (1 - k); o.sx = w * (0.8 + 0.35 * e); o.sy = d * (0.8 + 0.35 * e); o.a = 0.6 * (1 - k); });
+  }
+  // 地底推出來的一圈氣（萬竹沖天）：從中間擴到寬 w、深 d 的橢圓
+  pulse(x, z, w, d, color, life = 0.35) {
+    const R = 1 / 0.84;
+    for (const [c, s, l] of [[color, 1, life], [WHITE, 0.96, life * 0.6]]) {
+      this.flat(T.ring, c, x, 0.03, z, l, (o, k) => { const e = 1 - (1 - k) * (1 - k) * (1 - k); o.sx = w * R * s * (0.25 + 0.75 * e); o.sy = d * R * s * (0.25 + 0.75 * e); o.a = 1 - k * k; });
+    }
+    this.flat(T.wave, color, x, 0.02, z, life, (o, k) => { const e = 1 - (1 - k) * (1 - k); o.sx = w * (0.25 + 0.8 * e); o.sy = d * (0.25 + 0.8 * e); o.a = 0.5 * (1 - k); });
+  }
+  // 竹子從地裡竄出來：一根綠的細光往上長，頂上散幾片葉子
+  bamboo(x, z, h = 1.6, life = 0.55, w = 0.22) {
+    this.beam(x, 0, z, '#5fbf54', h, life, w);
+    this.beam(x, 0, z, '#e8ffd8', h * 0.9, life * 0.6, w * 0.35);
+    for (let i = 0; i < 2; i++) this.speck(x, h * 0.9, i ? '#9fe07a' : '#3f9a3c', 1.4, z, 2.5, 1.1);
+  }
   // 核爆的光（劉猩；雲本身是 nuke.js 的 3D 球）：白閃、毒綠的光暈、地上兩圈衝擊波、往上飄的毒綠光點、往外噴的火星
   nuke(x, z, s = 1, tint = '#9be23a') {
     this.sp(T.aura, WHITE, x, 0.8 * s, z + 0.6, 0.45, (o, k) => { o.sx = o.sy = 8 * s * (0.25 + k); o.a = (1 - k) * (1 - k); });

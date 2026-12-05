@@ -614,6 +614,8 @@ export class Hud {
       case 'burst': this.callout(sideOf(e.s), '爆氣'); this.flash(0.3); break;
       case 'hit': {
         const a = sideOf(e.s);
+        const fm = e.mv && !e.src && MOVES[S.p[e.s]?.ch]?.[e.mv];   // 終結技打中：那一邊出「終結」緞帶和招式名（同一招打到好幾個只出一次）
+        if (fm?.fin && fm.kind !== 'su' && this.players(S).includes(S.p[e.s]) && !(this.finK === e.s + fm.id && S.f - this.finF < 30)) { this.finK = e.s + fm.id; this.finF = S.f; this.callout(a, fm.name, '終結'); }
         if ((e.combo || 1) <= 1) this.cdmg[a] = 0;
         this.cdmg[a] += e.dmg || 0;
         if (e.big) this.flash(e.kind === 'su' ? 0.22 : 0.08);

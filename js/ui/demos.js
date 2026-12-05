@@ -98,7 +98,7 @@ export const DEMOS = {
     { id: 'bxJ', name: '醉八仙・仙人翻', kind: 'sp', d: 900, in: [...cmd(RIGHT, BA), ...W(5), BA, ...W(13), BJ], len: 100 },
     { id: 'zen', name: '坐禪葉陣', kind: 'sp', d: 900, in: cmd(RIGHT, BJ), len: 90 },
     { id: 'daogua', name: '倒掛', kind: 'sp', ...antiAir() },
-    { id: 'nap', name: '一覺醒來', kind: 'su', d: 1500, in: cmd(UP, BJ), len: 150 },
+    { id: 'chan', name: '萬竹沖天', kind: 'su', d: 1500, in: cmd(UP, BJ), len: 150 },
   ],
 };
 

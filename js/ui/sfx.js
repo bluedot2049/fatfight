@@ -523,14 +523,24 @@ KIT.panda = {
     sitS: { start(t) { thud(t + 0.12, 0.35); } },     // 往後一倒
     lieD: { start(t) { thud(t, 0.2); noise(t + 0.05, 0.25, 500, 0.8, 0.12, 'lowpass'); } },   // 打滾
     lieDB: { start(t) { thud(t, 0.2); noise(t + 0.05, 0.25, 500, 0.8, 0.12, 'lowpass'); } },
+    // 萬竹沖天：定格完照招式的幀數排好三圈氣浪（地底悶響＋竹子竄出來的劈啪）、吸氣、最後噴發
+    chan: { start(t) {
+      const m = MOVES.panda.chan, H = m.hits, at = (f) => t + (30 + f) / 60;
+      for (let i = 0; i < 3; i++) { const a = at(H[i].on[0]); rumble(a, 0.35, 0.35 + i * 0.12, 70); crackle(a + 0.02, 0.3, 8 + i * 4, 2600, 0.14); }
+      noise(at(m.pull.on[0]), 0.4, 500, 0.6, 0.2, 'bandpass', 1400, 0.25);   // 吸一口氣
+      const f = at(H[3].on[0]);
+      boom(f, 1); noise(f, 0.9, 900, 0.5, 0.45, 'bandpass', 4000, 0.01); crackle(f + 0.03, 0.6, 26, 2400, 0.22); tone(f, 1.2, 784, 780, 0.1, 'sine', 0.003);
+    } },
     lieJ: { start(t) { noise(t, 0.18, 900, 1, 0.2, 'bandpass', 2600); tone(t, 0.16, 180, 420, 0.16, 'triangle'); } },   // 鯉魚打挺彈起來
   },
   shot(t) { noise(t, 0.2, 4200, 1.2, 0.18, 'bandpass', 2600, 0.01); tone(t, 0.06, 1100, 1700, 0.05, 'triangle'); },   // 葉陣射出去
+  // 萬竹沖天定格：一聲磬，底下一個很低的「嗡」慢慢漲起來（入定）
   super(t) {
-    tone(t, 1.2, 784, 780, 0.1, 'sine', 0.003); tone(t, 1.0, 1176, 1170, 0.05, 'sine', 0.003);   // 一聲磬
-    for (let i = 0; i < 3; i++) { const a = t + 0.25 + i * 0.4; noise(a, 0.3, 260, 0.7, 0.16, 'lowpass', 120, 0.08); tone(a + 0.18, 0.18, 300, 520, 0.03, 'sine'); }   // 打呼：吸、呼
-    rumble(t + 1.3, 0.4, 0.3, 90);
+    tone(t, 1.6, 784, 780, 0.12, 'sine', 0.003); tone(t, 1.3, 1176, 1170, 0.06, 'sine', 0.003);
+    tone(t + 0.05, 1.1, 62, 66, 0.35, 'sine', 0.5); tone(t + 0.05, 1.1, 124, 130, 0.08, 'triangle', 0.5);
   },
+  // 終結技打中：清亮短磬＋竹葉嘩一聲
+  fork: { fin(t) { tone(t, 0.5, 1046, 1040, 0.08, 'sine', 0.002); tone(t, 0.4, 1568, 1560, 0.04, 'sine', 0.002); noise(t, 0.28, 3800, 1, 0.16, 'bandpass', 2200, 0.01); } },
   hit(t, big, su) {
     if (su) { tone(t, 0.3, 130, 44, 0.6); noise(t, 0.2, 3200, 1, 0.22, 'bandpass', 1600); return; }
     if (big) { tone(t, 0.22, 140, 50, 0.55); noise(t, 0.12, 520, 0.8, 0.3, 'lowpass'); noise(t, 0.1, 3600, 1.2, 0.1, 'bandpass', 2000); }
@@ -1148,11 +1158,20 @@ export function play(name, arg = {}, pan = 0) {
   try { SND[name](a); } catch (err) { if (!bad.has(name + (a.ch || ''))) { bad.add(name + (a.ch || '')); console.error('音效出錯', name, a.ch || '', a.id || '', err); } }
 }
 
+// 終結技打中的那聲：同一隻 20 幀內只響一次（一下掃到好幾個人、竹葉又打到）
+const finAt = {};
+function finRecent(e, S) {
+  const f = S?.f ?? 0, k = e.s + ':' + e.mv;
+  if (finAt[k] !== undefined && f - finAt[k] >= 0 && f - finAt[k] < 20) return true;
+  finAt[k] = f;
+  return false;
+}
 // 對戰事件 → 音效。pan：這件事在畫面的左邊還是右邊；S 拿來查是哪隻角色（必殺、超必殺每隻聲音不一樣）
 export function sfxEvent(e, pan = 0, S = null) {
   const ch = S?.p[e.s]?.ch;
   switch (e.k) {
     case 'hit': play('hit', { ...e, ch, mv: e.src ? '' : e.mv || S?.p[e.s]?.mv, h: evHash(e) }, pan); if (e.d !== undefined && !e.armor) tryGrunt(S, e.d, 'hurt', e.big, pan, ctx && cutVoice(e.d));
+      if (MOVES[ch]?.[e.mv]?.fin && !finRecent(e, S)) play('fork', { ch, id: 'fin' }, pan);   // 終結技打中：一招只響一次（打到好幾個、葉子也打到）
       if (e.kind === 'su' && e.stop >= 14 && KIT[ch]?.fork?.suEnd) play('fork', { ch, id: 'suEnd' }, pan);   // 超必殺最後一下另外一聲（胖鼠的落雷）
       break;
     case 'block': play('block', e, pan); break;

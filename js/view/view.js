@@ -1085,7 +1085,7 @@ export class View {
       if (v.fxT % 10 === 0) this.fx.speck(x + (Math.random() - 0.5) * 0.5, by(), '#fff099', 0.6, z, -1.8, 0.7);
     }
   }
-  // 竹僧：化勁架著的時候兩掌之間一圈青綠的氣在轉；坐禪葉陣竹葉繞著身體轉；一覺醒來打呼冒泡、滾的時候揚土；
+  // 竹僧：卸架著的時候兩掌之間一圈青綠的氣在轉；坐禪葉陣竹葉繞著身體轉；終結技亮出範圍；萬竹沖天氣浪、竹林、光柱；
   // 醉倒撲到地上、躺著滾揚一點土；坐著躺著（被動懶回魔快）偶爾冒一顆綠光
   pandaFx(S, p, v, m, C) {
     if (p.ch !== 'panda') return;
@@ -1107,11 +1107,52 @@ export class View {
       }
       if (p.t === 4) this.fx.wave(x, z, '#9fe07a', 1.6, 0.35);
     }
-    if (m.id === 'nap') {
-      const wake = m.vx[1][0], fin = m.hits[m.hits.length - 1].on[0];
-      if (p.t > 4 && p.t < wake && v.fxT % 6 === 0) this.fx.motes(x - p.face * 0.35, 0.75 + (p.t % 18) * 0.02, '#e8f4ff', 1, z, 0.5);   // 打呼
-      if (p.t >= wake && p.t < fin && v.fxT % 2 === 0) this.fx.dust(x, 0, 2, '#7a6a58', z);
-      if (p.t === fin) { this.fx.wave(x, z, c, 3.2, 0.45); this.fx.shards(x, 0.6, '#7fd86e', 18, 6, z); this.shake = Math.max(this.shake, 0.06); }
+    if (m.fin && m.hits.length && !(v.finM === p.mv && S.f - v.finF < 24)) {   // 終結技：最後一下出手那一刻，地上亮出打得到的範圍、光芒、竹葉噴出去（頓格中同一招只放一次）
+      const h = m.hits[m.hits.length - 1];
+      if (p.t === h.on[0]) {
+        v.finM = p.mv; v.finF = S.f;
+        const b = h.box, zr = h.zr || 300, cx = x + p.face * ((b[0] + b[2]) / 2) * U, y = (p.y + (b[1] + b[3]) / 2) * U;
+        this.fx.zone(cx, z, (b[2] - b[0]) * U, zr * 2 * U, c);
+        this.fx.rays(x + p.face * b[2] * 0.55 * U, Math.max(0.5, y), '#e8ffd8', 2.4, z, 0.26);
+        this.fx.shock(x + p.face * b[2] * 0.4 * U, Math.max(0.5, y), c, 2.2, z, 0.25);
+        this.fx.shards(x + p.face * 0.4, Math.max(0.4, y), '#7fd86e', 14, 5.5, z);
+        v.flash = Math.max(v.flash || 0, 0.3);
+        this.shake = Math.max(this.shake, 0.035);
+      }
+    }
+    if (m.id === 'chan') {                                          // 萬竹沖天：入定吸氣（光點往身上收）→ 三圈氣浪貼地推出去、圈上冒竹子 → 吸人 → 光柱沖天、四周竹林竄起來
+      const H = m.hits, fin = H[H.length - 1].on[0], cy = (p.y + 700) * U;
+      if (p.t < H[0].on[0]) {
+        if (v.fxT % 3 === 0) this.fx.implode(x, cy, c, 2.2, 6, z, 0.35);
+        if (v.fxT % 4 === 0) this.fx.glow(x, 0.15, c, 2.4, z, 0.2);
+      }
+      for (let i = 0; i < H.length - 1; i++) {
+        if (p.t !== H[i].on[0] || v.chanI === S.f - p.t + i * 1000) continue;
+        v.chanI = S.f - p.t + i * 1000;
+        const w = H[i].box[2] * 2 * U, d = H[i].zr * 2 * U;
+        this.fx.pulse(x, z, w, d, c, 0.4);
+        for (let k = 0; k < 10 + i * 4; k++) {                      // 圈上冒竹子（照圈的大小分布，前後壓扁）
+          const a = (k / (10 + i * 4)) * Math.PI * 2 + i;
+          this.fx.bamboo(x + Math.cos(a) * w * 0.5, z + Math.sin(a) * d * 0.5, 0.9 + 0.5 * i + Math.random() * 0.5, 0.5);
+        }
+        this.fx.dust(x, 0, 6, '#7a6a58', z);
+        this.shake = Math.max(this.shake, 0.03 + i * 0.015);
+      }
+      if (m.pull && p.t >= m.pull.on[0] && p.t <= m.pull.on[1] && v.fxT % 2 === 0) { this.fx.implode(x, cy, c, 3.2, 8, z, 0.3); this.fx.glow(x, cy, '#e8ffd8', 1.4, z, 0.12); }
+      if (p.t === fin && v.chanF !== S.f - p.t) {
+        v.chanF = S.f - p.t;
+        const w = H[H.length - 1].box[2] * 2 * U, d = H[H.length - 1].zr * 2 * U;
+        this.fx.pillar(x, z, c, 10); this.fx.beam(x, 0, z, '#ffffff', 14, 0.45, 0.35); this.fx.beam(x, 0, z, c, 13, 0.7, 1.0);
+        this.fx.pulse(x, z, w, d, c, 0.6); this.fx.wave(x, z, c, 5, 0.7);
+        this.fx.rays(x, cy + 1.2, c, 4, z, 0.45); this.fx.shock(x, cy + 1.2, c, 3, z, 0.3);
+        for (let k = 0; k < 26; k++) {                               // 竹林竄起來：兩圈，裡圈高、外圈矮
+          const a = Math.random() * Math.PI * 2, r = 0.25 + Math.random() * 0.75;
+          this.fx.bamboo(x + Math.cos(a) * w * 0.5 * r, z + Math.sin(a) * d * 0.5 * r, 2.2 + (1 - r) * 2.5 + Math.random(), 0.8, 0.28);
+        }
+        this.fx.shards(x, 1.2, '#7fd86e', 30, 8, z);
+        this.shake = Math.max(this.shake, 0.12);
+      }
+      if (p.t > fin && p.t < fin + 30 && v.fxT % 3 === 0) this.fx.motes(x, 0.4, c, 3, z, 3);
     }
     if (m.id === 'zuipu' && p.t === m.hits[0].on[0] + 2) { this.fx.dust(x + p.face * 0.6, 0, 7, '#7a6a58', z); this.shake = Math.max(this.shake, 0.04); }
   }
