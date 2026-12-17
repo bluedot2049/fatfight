@@ -98,6 +98,11 @@ export const CARDS = [
     mv: (m) => proj(m, { fan: [[1000, 0], [820, 380]], peel: { ...m.proj.peel, max: 5, r: pc(m.proj.peel.r, 130), zr: pc(m.proj.peel.zr, 130) } }) },
   { id: 'pa_nap', ch: 'panda', name: '好眠', ico: '眠', rare: 2, max: 1, note: '坐著、躺著魔力回五倍',
     chr: (C) => ({ ...C, pas: { ...C.pas, mul: 5, note: '坐著、躺著魔力回五倍' } }) },
+  { id: 'go_grudge', ch: 'goose', name: '記一輩子', ico: '恨', rare: 2, max: 1, note: '記仇 10 秒，打他痛兩成',
+    chr: (C) => ({ ...C, pas: { ...C.pas, t: C.pas.t * 2, dmg: 120, note: '最後打你的人記仇 10 秒：打他痛兩成、朝他跑得快' } }) },
+  { id: 'c_shell', ch: 'crab', name: '厚殼', ico: '厚', rare: 2, max: 1, note: '套上的殼耐久多五成，光溜溜 3 秒就沖上海螺',
+    chr: (C) => ({ ...C, shell: { ...C.shell, kinds: Object.fromEntries(Object.entries(C.shell.kinds).map(([k, v]) => [k, { ...v, hp: pc(v.hp, 150) }])) },
+      pas: { ...C.pas, wash: C.pas.wash >> 1, note: '背後挨打殼擋下來。殼破了跑得快、挨打痛，蹲在重物上套成新殼；殼厚五成、海螺沖得快' } }) },
 
   // ---- 六 合體（傳說：兩張都有才出現） ----
   { id: 'barrage', name: '彈幕', ico: '幕', rare: 3, max: 1, need: ['pierce', 'spread'], note: '飛行道具七發、痛兩成、飛更遠', on: 'shot',

@@ -21,4 +21,5 @@ export const TRAPS = {
 // 點火的動作（每隻角色都有，跟 SYS 一起放進 MOVES）
 export const TRAP_MOVES = {
   tFire: mv('tFire', '點炮', 26, { kind: 'sys', pose: 'pick' }),
+  tToss: mv('tToss', '丟隊友', 22, { kind: 'sys', pose: 'sC' }),   // 單挑頭目兩個人打：把隊友丟出去（coop.js）
 };

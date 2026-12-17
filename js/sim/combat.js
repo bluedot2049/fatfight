@@ -10,6 +10,7 @@ import { CROW } from './cards.js';
 import { itemHits, wear, dropItem, wallBlocks } from './item.js';
 import { WEAR_HIT, WPN_KNOCK } from './items.js';
 import { hitBoxes } from './moves.js';
+import { shellTake, shellBreak, frailOf } from './shell.js';
 
 const box = (f, b) => {
   const xa = f.x + f.face * b[0], xb = f.x + f.face * b[2];
@@ -19,8 +20,17 @@ const ARMOR_FALL = 40;     // 打不動的角色：倒值比這小的普通拳�
 const CATCH_STUN = 30;     // 被當身接住：地上愣幾幀（反掌第 3 幀就打到）
 const overlap = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
-// 受擊框（相對座標）
+// 受擊框（相對座標）。招式有 neck 的（鵝霸伸脖子啄）：那一下出手前一幀到收完脖子（打完再 neck 幀），伸出去的頭和脖子也挨得到打（扣掉嘴尖）
+const NECK_TIP = 160;
 export function hurtBoxes(f) {
+  const out = bodyBoxes(f), m = out.length && moveOf(f);
+  if (m && m.neck) {
+    const h = m.hits.find((h) => f.t >= h.on[0] - 1 && f.t <= h.on[1] + m.neck);
+    if (h) out.push([h.box[0], h.box[1], h.box[2] - NECK_TIP, h.box[3]]);
+  }
+  return out;
+}
+function bodyBoxes(f) {
   if (f.act === 'down' || f.act === 'getup' || f.act === 'ko' || f.act === 'win') return [];
   if (isUnder(f)) return [];
   const C = CHARS[f.ch], m = moveOf(f);
@@ -93,7 +103,7 @@ function parry(S, a, d, isProj, gain, ex, ey, ez, i) {
 // 一下打到：a 出手的人（飛行道具就是主人）、d 被打的人、fromX 攻擊從哪個 x 來；m 出手那招（飛行道具、撞人、爆炸沒有）
 function applyHit(S, a, d, h, kind, fromX, isProj, m = null) {
   if (a.pow !== 100) h = { ...h, dmg: (h.dmg * a.pow / 100) | 0 };   // 雜兵打人打折（關卡表的 pow）
-  const fr = charOf(d).frail;
+  const fr = frailOf(d);                                             // 光溜溜的螺蟹也比較痛
   if (fr) h = { ...h, dmg: (h.dmg * fr / 100) | 0 };                  // 挨打比較痛（爛熊）
   const hp0 = d.hp, first = !a.con;                           // 卡的觸發看：這下扣了多少、是不是這招打中的第一個
   const dir = d.x > fromX ? 1 : d.x < fromX ? -1 : a.face;
@@ -124,6 +134,10 @@ function applyHit(S, a, d, h, kind, fromX, isProj, m = null) {
     S.ev.push({ k: 'burst', s: d.i, x: d.x, y: d.y + 700, z: d.z });
     return;
   }
+  // 打在殼上（螺蟹：背後來的、縮殼的時候）：不扣血、不停招；殼打破了光溜溜愣一下，炸藥桶殼就炸
+  const sk = shellTake(S, a, d, h, fromX, moveOf(d));
+  if (sk === 2) { const b = shellBreak(S, d, dir); if (b) explode(S, [b]); return; }
+  if (sk) return;
   if (!h.ub && guards(d, fromX)) {
     if (jd && jd.fresh >= 0 && !jd.lock) {
       // 格到撞飛：破防（撞飛專門剋一直想格檔的人）
@@ -168,7 +182,16 @@ function applyHit(S, a, d, h, kind, fromX, isProj, m = null) {
     if (a.pv < 0) h = { ...h, dmg: (h.dmg * PA.dmg / 100) | 0 };         // 星怒滿開出的必殺：傷害加成
     else if (a.pv < PA.max) { const was = a.pv; a.pv = Math.min(PA.max, a.pv + PA.hit); if (was < PA.max && a.pv >= PA.max) S.ev.push({ k: 'pas', s: a.i }); }
   }
-  if (PA && PA.k === 'zoom') a.pv = Math.min(PA.max, a.pv + PA.per);     // 興奮搖尾（臘腸狗）：每打中一下跑速多一點
+  if (PA && PA.k === 'grudge' && a.pv === d.i + 1) h = { ...h, dmg: (h.dmg * PA.dmg / 100) | 0 };   // 記仇（鵝霸）：打記仇的人比較痛
+  if (PD && PD.k === 'grudge' && a !== d && a.team !== d.team) {          // 被打：記上打我的人（同一個重算時間）
+    if (d.pv !== a.i + 1) S.ev.push({ k: 'grudge', s: d.i, d: a.i });
+    d.pv = a.i + 1; d.pt = PD.t;
+  }
+  if (PA && PA.k === 'zoom') {                                          // 興奮搖尾（臘腸狗）：越打越興奮，傷害、跑速都加；滿了亮一下
+    if (a.pv) h = { ...h, dmg: (h.dmg * (100000 + a.pv * PA.dm) / 100000) | 0 };
+    const was = a.pv; a.pv = Math.min(PA.max, a.pv + PA.per); a.pt = PA.hold;
+    if (was < PA.max && a.pv >= PA.max) S.ev.push({ k: 'pas', s: a.i });
+  }
   if (PA && PA.k === 'zap' && !a.pv && !isProj && m && charOf(a).normals[m.id] === m) {   // 狂雷附體（胖鼠）：普通技打中多一道閃電，進冷卻
     h = { ...h, dmg: h.dmg + PA.dmg, hs: (h.hs || 0) + PA.hs };
     a.pv = PA.cd;
@@ -246,6 +269,7 @@ function applyHit(S, a, d, h, kind, fromX, isProj, m = null) {
   } else {
     setAct(d, 'hit'); d.stun = h.hs;
     d.slide = (h.dvx ?? 19) * 5; d.sdir = dir;
+    if (h.scare) { d.face = dir; S.ev.push({ k: 'scare', s: a.i, d: d.i, x: d.x, z: d.z }); }   // 嚇到轉過身去（鵝霸嘎嘎威嚇）
   }
   d.stop = h.stop;
   if (!isProj) { a.stop = h.stop; a.con = 1; }
@@ -297,6 +321,19 @@ function bodyHits(S) {
       S.ev.push({ k: 'bump', s: b.i, d: d.i, x: (b.x + d.x) >> 1, y: b.y + 500, z: d.z });
     }
   }
+}
+
+// 被丟出去的隊友（coop.js 丟隊友）：身體撞到敵人就打一下 h（算他自己打的）。撞到回傳 true
+export function bodyStrike(S, b, h) {
+  const C = CHARS[b.ch];
+  const bb = [b.x - C.w, b.y + 100, b.x + C.w, b.y + ((C.h * 3) / 5 | 0)];
+  for (const d of S.p) {
+    if (d.team === b.team || !hittable(d) || Math.abs(d.z - b.z) > PUSH_Z) continue;
+    if (!hurtBoxes(d).some((x) => overlap(bb, box(d, x)))) continue;
+    applyHit(S, b, d, { ...h, y: b.y + 500 }, 'sp', b.x - b.vx, true);
+    return true;
+  }
+  return false;
 }
 
 // 炸藥桶炸開：範圍裡丟（打破）的人那隊以外的都炸飛
@@ -431,8 +468,8 @@ function crackHits(S, q) {
   for (const d of S.p) {
     if (q.hl.includes(d.i) || !reach(d)) continue;
     q.hl.push(d.i);
-    applyHit(S, a, d, { dmg: b.dmg ?? q.dmg, fall: q.fall, bdef: 45, hs: 22, stop: 11, dvx: b.dvx ?? q.dvx ?? 16, dvy: b.dvy ?? q.dvy ?? 90, kd: b.kd ?? q.kd ?? 1, fire: b.fire ?? q.fire, y: 600, mv: q.mv },
-      'sp', q.aim ? a.x : q.x - q.vx, true);           // 火柱從腳下冒：面對企鵝擋得住
+    applyHit(S, a, d, { dmg: b.dmg ?? q.dmg, fall: q.fall, bdef: 45, hs: 22, stop: 11, dvx: b.dvx ?? q.dvx ?? 16, dvy: b.dvy ?? q.dvy ?? 90, kd: b.kd ?? q.kd ?? 1, fire: b.fire ?? q.fire, ub: b.ub, y: 600, mv: q.mv },
+      'sp', q.aim ? a.x : q.x - q.vx, true);           // 火柱從腳下冒：面對企鵝擋得住（boom 寫 ub 的擋不住：鐵錨號的深水炸彈）
   }
 }
 

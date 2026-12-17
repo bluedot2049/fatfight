@@ -444,6 +444,60 @@ KIT.dog = {
     if (su) noise(t + 0.03, 0.04, 4200, 1.5, 0.3);
   },
 };
+// 螺蟹：鉗子喀喀、殼裡空心的叩、縮進殼「啵」、滾殼的咕嚕、脫殼砲噴水「噗」；超必殺浪捲上來、海螺一波一波砸下來
+const clack = (t, g = 0.16) => { for (let i = 0; i < 2; i++) { noise(t + i * 0.045, 0.012, 4200, 2.2, g, 'bandpass'); tone(t + i * 0.045, 0.03, 1500, 1100, g * 0.5, 'triangle'); } };   // 鉗子開合兩下
+const knock = (t, g = 0.3, f = 520) => { tone(t, 0.12, f, f * 0.88, g, 'triangle', 0.002); tone(t, 0.08, f * 2.3, f * 2.1, g * 0.3, 'sine', 0.002); noise(t, 0.03, 1600, 1.4, g * 0.4, 'bandpass'); };   // 空心的殼叩一聲
+const splosh = (t, g = 0.2) => { noise(t, 0.25, 1300, 0.8, g, 'bandpass', 500); bloops(t + 0.03, 3, 420, 0.4); };   // 嘩一下水
+KIT.crab = {
+  sp: {
+    roll(t) { knock(t, 0.3, 380); for (let i = 0; i < 6; i++) knock(t + 0.08 + i * 0.07, 0.12, 300 + (i & 1) * 60); noise(t, 0.5, 700, 0.7, 0.14, 'lowpass'); },
+    eject(t) { knock(t, 0.25, 440); splosh(t + 0.12, 0.22); tone(t + 0.14, 0.14, 260, 120, 0.35); noise(t + 0.14, 0.1, 900, 1, 0.25, 'bandpass', 300); },
+    rise(t) { clack(t, 0.2); noise(t + 0.06, 0.25, 900, 1, 0.22, 'bandpass', 3000); tone(t + 0.06, 0.2, 180, 520, 0.16, 'triangle'); },
+    shut(t) { tone(t, 0.08, 320, 900, 0.2, 'sine', 0.004); knock(t + 0.07, 0.3, 460); },        // 縮進去「啵」一聲、殼關起來叩
+    snip(t) { for (let i = 0; i < 4; i++) clack(t + i * 0.09, 0.12); },
+    side(t) { for (let i = 0; i < 6; i++) noise(t + i * 0.04, 0.02, 2400, 2, 0.12, 'bandpass'); },   // 橫著小碎步
+    dig(t) { for (let i = 0; i < 5; i++) noise(t + i * 0.08, 0.07, 900, 1.2, 0.2, 'bandpass', 400); knock(t + 0.6, 0.3, 480); },
+  },
+  // 超必殺定格：退潮的低吸氣，接著浪捲上來、五波海螺落下來砸（照招式的幀數排）
+  super(t) {
+    noise(t, 0.5, 400, 0.7, 0.25, 'bandpass', 1500, 0.3); tone(t, 0.5, 70, 110, 0.2, 'sine', 0.3);
+    const m = MOVES.crab.tide, at = (f) => t + (30 + f) / 60;
+    noise(at(m.hits[0].on[0]) - 0.25, 0.6, 600, 0.6, 0.3, 'bandpass', 1600, 0.2);
+    m.hits.forEach((h, i) => {
+      const a = at(h.on[0]);
+      noise(a - 0.3, 0.3, 900, 0.8, 0.06 + i * 0.02, 'bandpass', 2600, 0.25);   // 海螺從天上掉下來的風聲
+      for (let k = 0; k < 4 + i * 2; k++) knock(a + k * 0.025 + Math.random() * 0.05, 0.16, 280 + Math.random() * 320);
+      splosh(a, 0.15 + i * 0.03);
+    });
+    const L = at(m.hits[m.hits.length - 1].on[0]);                  // 巨大的海螺落地：悶轟＋大浪
+    boom(L, 1); tone(L, 0.6, 90, 30, 0.7); knock(L, 0.5, 180); noise(L + 0.05, 1.0, 900, 0.5, 0.35, 'bandpass', 300, 0.05);
+  },
+  hit(t, big, su) {
+    knock(t, big ? 0.32 : 0.2, big ? 380 : 560);
+    if (big) tone(t, 0.22, 140, 50, 0.45);
+    if (su) splosh(t + 0.02, 0.2);
+  },
+};
+// 鵝霸：鵝叫「嘎——」（鼻音、往下掉）、翅膀拍、嘴啄的篤篤；超必殺一大群鵝邊叫邊踩過去
+KIT.goose = {
+  sp: {
+    peck(t) { for (let i = 0; i < 4; i++) { noise(t + 0.1 + i * 0.05, 0.02, 3400, 2, 0.2, 'bandpass'); tone(t + 0.1 + i * 0.05, 0.03, 900, 600, 0.08, 'triangle'); } honk(t, 0.5, 1); },
+    glide(t) { flap(t, 3, 0.9); noise(t + 0.25, 0.6, 600, 0.6, 0.18, 'bandpass', 1400, 0.2); },   // 拍兩下、張開翅膀乘風
+    honk(t) { honk(t + 0.1, 1.2, 2); flap(t + 0.05, 3, 0.7); },
+    flap(t) { flap(t, 2, 1.1); tone(t + 0.15, 0.2, 140, 50, 0.45); noise(t + 0.15, 0.14, 500, 0.8, 0.3, 'lowpass'); },
+  },
+  super(t) {
+    honk(t, 1.3, 3);
+    for (let i = 0; i < 10; i++) honk(t + 0.55 + i * 0.07 + Math.random() * 0.05, 0.35 + Math.random() * 0.2, 1, 0.85 + Math.random() * 0.35);   // 一大群跟著叫
+    flap(t + 0.5, 14, 0.8);
+    noise(t + 0.5, 1.2, 260, 0.6, 0.35, 'lowpass', 900, 0.2);                 // 一大群踩過去的悶響
+  },
+  hit(t, big, su) {
+    noise(t, 0.03, 3600, 1.6, 0.4); tone(t, 0.06, 820, 360, 0.25, 'triangle');   // 嘴啄下去「篤」
+    if (big) { tone(t, 0.22, 150, 50, 0.45); flap(t + 0.02, 1, 0.8); }
+    if (su) honk(t + 0.04, 0.6, 1);
+  },
+};
 // 爛熊：苦無破風（細細的咻一把撒出去）、幻術（往下沉的嗡＋烏鴉）、踹（悶的一腳）、豪火球（吸一口、轟）；超必殺修羅護法身是低沉的和聲鼓起來、紫火轟
 KIT.bear = {
   sp: {
@@ -804,6 +858,29 @@ KIT.alien = {
   },
   shot(t) { theremin(t, 0.16, 1200, 400, 0.8); },
 };
+// 鐵錨號（單挑頭目，潛水服改的打撈機器人）：黃銅的鏘、螺旋槳、壓縮空氣、水裡的悶響、錨鏈
+KIT.anchor = {
+  sp: {
+    torpedo(t) { tone(t, 0.15, 160, 60, 0.5); noise(t, 0.4, 900, 0.8, 0.3, 'bandpass', 3000, 0.02); bloops(t + 0.05, 5, 300); },
+    spin(t) { servo(t, 0.7, 120, 600, 1); for (let i = 0; i < 5; i++) noise(t + i * 0.1, 0.06, 700, 1.5, 0.2, 'bandpass', 1800); bloops(t + 0.2, 4, 260); },
+    depth(t) { tone(t, 0.1, 420, 300, 0.25, 'triangle'); sonar(t + 0.12, 700, 0.6); bloops(t + 0.1, 3, 200); },
+    chain(t) { crackle(t, 0.5, 22, 2600, 0.25); for (let i = 0; i < 4; i++) tone(t + i * 0.08, 0.06, 1300 + i * 90, 1200, 0.1, 'triangle', 0.002); surf(t + 0.1, 0.6, 0.8); },
+    upjet(t) { noise(t, 0.35, 600, 0.8, 0.45, 'highpass', 5000, 0.05); servo(t, 0.3, 300, 1200, 0.8); bloops(t, 4, 400); },
+  },
+  // 大漩渦：定格時抽水口的警報兩聲、底下的泵浦轉起來；之後整片水捲進去，最後炸開
+  super(t) {
+    for (let i = 0; i < 2; i++) tone(t + i * 0.24, 0.22, 520, 780, 0.12, 'square', 0.01);
+    rumble(t, 0.5, 0.4, 90, 1);
+    const r = t + 0.5;
+    surf(r, 1.4, 1.2); swell(r, 0.4, 1.2, [55, 82, 110], 0.08, 500); bloops(r + 0.2, 8, 220); boom(r + 1.2, 1);
+  },
+  hit(t, big) {
+    tone(t, 0.16, 700, 690, 0.12, 'triangle', 0.002); tone(t, 0.12, 1890, 1880, 0.06, 'triangle', 0.002);
+    noise(t, 0.05, 2400, 1.2, 0.35); tone(t, 0.2, 150, 50, 0.45);
+    if (big) { boom(t, 0.5); bloops(t + 0.04, 3, 260); }
+  },
+  shot(t) { noise(t, 0.25, 900, 1, 0.2, 'bandpass', 2600); bloops(t, 3, 340, 0.7); },
+};
 
 // ---------- 上面那些角色的零件 ----------
 // 號角（鼻象）：鋸齒加方波過低通，音高往上頂
@@ -840,6 +917,14 @@ function theremin(t, dur, f0, f1, p = 1) { tone(t, dur, f0, f1, 0.18 * p, 'sine'
 function caw(t, p = 1) { via(crush(3), () => { for (const d of [0, 0.22]) { tone(t + d, 0.16, 620, 470, 0.22 * p, 'sawtooth', 0.01); noise(t + d, 0.16, 1500, 2, 0.18 * p, 'bandpass', 900); } }); }
 function zap(t, p = 1) { via(crush(4), () => tone(t, 0.12, 1800, 200, 0.22 * p, 'sawtooth')); noise(t, 0.04, 4200, 1, 0.3 * p, 'highpass'); }
 // 汪：短的方波往下掉，前面一點氣音
+// 鵝叫「嘎——」：鼻音的鋸齒波、往下掉一點，n 聲連著叫；k 音高倍數（鵝群每隻高低不同）
+function honk(t, p = 1, n = 1, k = 1) {
+  for (let i = 0; i < n; i++) {
+    const s = t + i * 0.2;
+    via(lp(2200), () => { tone(s, 0.17, 470 * k, 380 * k, 0.32 * p, 'sawtooth', 0.012); tone(s, 0.17, 940 * k, 700 * k, 0.1 * p, 'square', 0.012); });
+    noise(s, 0.15, 1300 * k, 2.2, 0.16 * p, 'bandpass', 900 * k);
+  }
+}
 function woof(t, p = 1) {
   via(lp(1400), () => { tone(t, 0.16, 330, 190, 0.45 * p, 'square', 0.01); tone(t, 0.14, 660, 380, 0.12 * p, 'sawtooth', 0.01); });
   noise(t, 0.08, 900, 1.2, 0.25 * p, 'bandpass', 500);
@@ -939,6 +1024,9 @@ const SND = {
     tone(t, 0.09, 95, 210, 0.5, 'sine', 0.004); tone(t + 0.08, 0.16, 210, 120, 0.35, 'sine', 0.004);
     if (a >= 0) { bloops(t + 0.05, 3, 340, 0.5); noise(t + 0.03, 0.18, 1100, 1, 0.12, 'bandpass', 500); }
   },
+  shellhit({ n = 99, big }) { const t = ctx.currentTime; knock(t, big ? 0.45 : 0.32, big ? 330 : 470); noise(t, 0.04, 3600, 2, 0.2); if (n < 50) tone(t + 0.02, 0.1, 2200, 1700, 0.05, 'square'); },   // 打在殼上：空心「叩」，快破了多一聲裂
+  shwear({ new: nw }) { const t = ctx.currentTime; noise(t, 0.12, 700, 1, 0.2, 'bandpass', 300); knock(t + 0.1, 0.35, 420); tone(t + 0.16, 0.12, 520, 880, 0.12, 'triangle'); if (nw) splosh(t, 0.2); },   // 鑽進新殼：沙沙、叩、得意的往上一聲
+  conchup() { const t = ctx.currentTime; splosh(t, 0.18); tone(t + 0.1, 0.4, 880, 1320, 0.06, 'sine', 0.01); },   // 浪把海螺沖上來
   shatter() {
     const t = ctx.currentTime;
     noise(t, 0.3, 5200, 0.6, 0.55, 'highpass'); tone(t, 0.2, 240, 60, 0.5);
@@ -963,6 +1051,8 @@ const SND = {
   fork({ ch, id }) { KIT[ch]?.fork?.[id]?.(ctx.currentTime); },
   slam({ ch }) { const t = ctx.currentTime; if (KIT[ch]?.slam) return KIT[ch].slam(t); boom(t, 0.9); },
   crow() { const t = ctx.currentTime; caw(t, 0.9); flap(t + 0.05, 5, 0.6); },
+  scare() { const t = ctx.currentTime; tone(t, 0.14, 380, 1250, 0.2, 'sine'); tone(t + 0.02, 0.12, 760, 2300, 0.07, 'triangle'); },   // 被鵝霸嚇到：卡通的「咿！」往上竄
+  grudge() { const t = ctx.currentTime; via(lp(900), () => tone(t, 0.22, 190, 140, 0.16, 'sawtooth', 0.02)); noise(t, 0.12, 2600, 1, 0.06, 'highpass'); },   // 記仇：低低一聲哼
   slip() { const t = ctx.currentTime; tone(t, 0.18, 520, 1680, 0.22, 'sine'); tone(t + 0.14, 0.16, 1400, 340, 0.2, 'triangle'); noise(t + 0.18, 0.12, 340, 0.9, 0.3, 'lowpass'); },   // 香蕉皮滑倒：卡通滑笛＋摔地
   peelkick() { const t = ctx.currentTime; tone(t, 0.12, 240, 960, 0.24, 'triangle'); noise(t, 0.14, 1600, 1.2, 0.26, 'bandpass', 3200); },
   drop() { const t = ctx.currentTime; tone(t, 0.35, 1280, 190, 0.24, 'sine'); noise(t, 0.35, 1800, 1.1, 0.28, 'bandpass', 420); },
@@ -1031,6 +1121,11 @@ const SND = {
     } else if (ch === 'panda') {           // 拍肚子兩下咚咚 → 合掌一聲木魚
       if (k < 2) { tone(t, 0.18, 150 - k * 10, 62, 0.42); noise(t, 0.06, 420, 0.9, 0.18, 'lowpass'); }
       else { tone(t, 0.12, 720, 690, 0.12, 'triangle', 0.002); tone(t, 0.08, 1440, 1400, 0.04, 'triangle', 0.002); noise(t, 0.015, 2400, 2, 0.12); }
+    } else if (ch === 'crab') {            // 大鉗喀喀兩下 → 縮進殼叩一聲
+      if (k < 2) clack(t, 0.18); else { tone(t, 0.08, 320, 900, 0.18, 'sine', 0.004); knock(t + 0.07, 0.3, 460); }
+    } else if (ch === 'goose') {           // 壓低脖子「嘶——」→ 挺胸展翅拍兩下嘎一聲
+      if (k === 0) noise(t, 0.9, 3800, 0.8, 0.12, 'highpass', 0, 0.08);
+      else { honk(t, 0.9, 1); flap(t + 0.05, 3, 0.8); }
     } else if (ch === 'gorilla') {         // 捶胸三下悶鼓 → 第四下仰天低吼
       if (k < 3) { tone(t, 0.16, 125 + k * 8, 48, 0.5); noise(t, 0.09, 260, 0.9, 0.24, 'lowpass'); }
       else { rumble(t, 0.5, 0.38, 95); tone(t, 0.55, 165, 95, 0.26, 'sawtooth', 0.04); noise(t, 0.45, 420, 1.0, 0.2, 'bandpass', 220); }
@@ -1051,6 +1146,12 @@ const SND = {
   // 打在打不動的身上（機器人）：悶悶的一聲鐵皮，跟格檔的「叮」分得開
   clank() { const t = ctx.currentTime; noise(t, 0.05, 1800, 3, 0.35); tone(t, 0.16, 310, 290, 0.22, 'square', 0.002); tone(t, 0.1, 620, 560, 0.1, 'triangle', 0.002); },
   tell() { const t = ctx.currentTime; tone(t, 0.12, 180, 240, 0.12, 'square', 0.004); noise(t, 0.06, 1400, 2, 0.06); },
+  // 單挑頭目（duel.js、coop.js）：爆甲＝黃銅大鏘一聲＋洩氣；夾擊＝兩下鏘接一聲亮的；被盯上＝瞄準的嗶嗶；丟隊友＝咻；人肉砲彈撞到＝轟
+  armorbreak() { const t = ctx.currentTime; tone(t, 0.6, 330, 320, 0.25, 'triangle', 0.002); tone(t, 0.5, 910, 905, 0.12, 'triangle', 0.002); tone(t, 0.4, 1460, 1450, 0.08, 'sine', 0.002); noise(t, 0.05, 3000, 1, 0.4, 'highpass'); noise(t + 0.03, 0.7, 4000, 0.6, 0.25, 'highpass', 6000, 0.02); boom(t, 0.5); },
+  pincer() { const t = ctx.currentTime; for (let i = 0; i < 2; i++) { tone(t + i * 0.07, 0.15, 620 + i * 160, 600 + i * 160, 0.16, 'triangle', 0.002); noise(t + i * 0.07, 0.04, 2600, 1.2, 0.3); } tone(t + 0.16, 0.5, 1568, 1568, 0.1, 'triangle', 0.003); tone(t + 0.16, 0.5, 2093, 2093, 0.06, 'sine', 0.003); },
+  lockon() { const t = ctx.currentTime; beep(t, 1800); beep(t + 0.08, 1800); tone(t + 0.16, 0.22, 2400, 2400, 0.1, 'square', 0.002); },
+  tossup() { const t = ctx.currentTime; noise(t, 0.3, 600, 1, 0.3, 'bandpass', 2400, 0.05); tone(t, 0.25, 200, 500, 0.12, 'triangle'); },
+  tosshit() { const t = ctx.currentTime; boom(t, 0.8); tone(t, 0.3, 90, 40, 0.8); crackle(t + 0.02, 0.3, 12, 1800, 0.25); },
   // 闖關的場地機關：甲板炮點火（引信嘶嘶）、轟（悶的大炮聲＋水裡的咕嚕）、洋流來之前一陣往上湧的水聲
   fuse() { const t = ctx.currentTime; noise(t, 0.28, 4200, 1.5, 0.22, 'bandpass', 2600); crackle(t, 0.28, 12, 3800, 0.14); },
   cannon() { const t = ctx.currentTime; boom(t, 1.1); tone(t, 0.6, 90, 30, 0.9); noise(t, 0.5, 260, 0.7, 0.6, 'lowpass', 90); bloops(t + 0.12, 4, 160, 0.8); },
@@ -1180,6 +1281,11 @@ export function sfxEvent(e, pan = 0, S = null) {
     case 'parry': play('parry', e, pan); break;
     case 'burst': play('burst', e, pan); break;
     case 'tell': play('tell', e, pan); break;
+    case 'poise': play('armorbreak', e, pan); break;
+    case 'pincer': play('pincer', e, pan); break;
+    case 'mark': play('lockon', e); break;
+    case 'toss': play('tossup', e, pan); break;
+    case 'tosshit': play('tosshit', e, pan); break;
     case 'wake': play('roll', e, pan); break;
     case 'sp': play('whoosh', { ...e, ch }, pan); play('voice', { ch, id: e.id, who: e.s }, pan * 0.6); break;
     case 'proj': if (!e.lob && !e.aim && !e.pierce) play(e.gr ? 'crack' : 'bubble', { ...e, ch }, pan); break;   // 企鵝的火球、火焰爆擊出手那聲在 KIT 的 sp 裡
@@ -1212,6 +1318,8 @@ export function sfxEvent(e, pan = 0, S = null) {
     case 'fight': play('fight'); break;
     case 'clash': play('clash', e, pan); break;
     case 'crow': play('crow', e, pan); break;
+    case 'scare': play('scare', e, pan); break;
+    case 'grudge': play('grudge', e, pan); break;
     case 'slip': play('slip', e, pan); break;
     case 'peelkick': play('peelkick', e, pan); break;
     case 'drop': play('drop', e, pan); break;
@@ -1220,7 +1328,11 @@ export function sfxEvent(e, pan = 0, S = null) {
     case 'peelboom': play('peelboom', e, pan); break;
     case 'zap': play('fork', { ...e, ch, id: 'zap' }, pan); break;   // 被動：胖鼠追加的雷（KIT 的 fork 表）
     case 'hide': play('shatter', e, pan); break;                     // 鼻象象皮破掉
-    case 'fat': play('block', { ...e, big: 1 }, pan); play('blub', e, pan); break;   // 海牛肥肉頂住一下，Q 彈一聲
+    case 'fat': play('block', { ...e, big: 1 }, pan); play('blub', e, pan); break;
+    case 'shell': play('shellhit', e, pan); break;                   // 螺蟹：打在殼上、殼破、套殼、海螺沖上岸
+    case 'shellbrk': play('shatter', e, pan); play('shellhit', { big: 1 }, pan); break;
+    case 'shwear': play('shwear', e, pan); break;
+    case 'conchup': play('conchup', e, pan); break;   // 海牛肥肉頂住一下，Q 彈一聲
     case 'tlight': play('fuse', e, pan); break;
     case 'tfire': play('cannon', e, pan); break;
     case 'trap': if (e.ph === 1) play('tide'); break;

@@ -9,6 +9,7 @@ import { pressed, consume } from './input.js';
 export const FLOORS = 6;
 const X0 = -8000, STEP = 14000, W = 16000;
 export const secLo = (n) => X0 + STEP * n;
+export const SEC_W = W;                                                  // 一站多寬（單挑頭目借頭目那站，duel.js）
 export const spanOf = () => [X0 - 2000, secLo(FLOORS - 1) + W + 2000];   // 場景要畫多長（畫面用）
 export const bossX = () => secLo(FLOORS - 1) + (W >> 1);                 // 頭目那站的中間（畫面擺沉船、營火那些）
 // 每站的房間用關卡表的哪幾級（fights／elites 的 tier）：越往右越難；精英只看最後一個

@@ -3,7 +3,7 @@
 // 畫面：每個畫面讀一次比賽狀態，擺好場上每隻角色（左右 x、前後 z、高度 y）、泡泡、浪、氣焰和斜斜往下看的鏡頭，事件（打中、擋住、超必殺…）變成特效。只讀不寫，回滾重算也不怕。
 
 import * as THREE from 'three';
-import { BUILD, recolor, aimTrunk, kunaiMesh, bananaMesh, leafMesh, stanceProps, showProps } from './models.js';
+import { BUILD, shellShow, crabTuck, recolor, aimTrunk, kunaiMesh, bananaMesh, leafMesh, stanceProps, showProps } from './models.js';
 export { kunaiMesh, bananaMesh, leafMesh };
 import { markOf, isAlt, footMark, placeMark, laneMark, placeLane } from './mark.js';
 import { poseOf, applyPose, ZERO, stanceOf, tauntOf } from './poses.js';
@@ -20,6 +20,7 @@ import { movesOf } from '../sim/card.js';
 import { hitBoxes, paceLen } from '../sim/moves.js';
 import { STAGE_HALF, Z_REACH } from '../sim/const.js';
 import { QUESTS } from '../sim/quests/index.js';
+import { DUEL_INTRO } from '../sim/quest.js';
 import { spanOf, bossX } from '../sim/route.js';
 import { hurtBoxes } from '../sim/combat.js';
 import { entryAt } from '../sim/match.js';
@@ -28,8 +29,10 @@ import { TrapView } from './traps.js';
 import { ITEMS } from '../sim/items.js';
 import { InkLines } from './inkline.js';
 import { SuperShow } from './super.js';
+import { ShellRain } from './shellrain.js';
 
 const ROCK = '#8a5a2e';   // 地裂噴出來的碎石
+const SAND = '#c9a66b', SEA = '#7fd0ff', FOAM = '#e8fbff', CONCH = '#f3bd98';   // 螺蟹：沙、海水、浪花、海螺殼
 const CLAW = new THREE.Vector3(), TIP = new THREE.Vector3();
 // 朝前那隻手（離鏡頭遠的 aF，模型斜站時在身體前側）的爪尖在哪（照這幀的姿勢；胖鼠的月牙刀光、冒電從這裡出來）。
 // 前後固定在角色站的那條線（手往鏡頭伸的話畫面上會往下掉，看起來像在腳邊）。reach：沿著手臂再往外多遠（刀光的弧才夠大）
@@ -85,6 +88,8 @@ export class View {
     this.scenes = { arena: this.stage };
     this.sceneName = 'arena';
     this.fx = new FX(this.scene);
+    this.rain = new ShellRain(this.scene);         // 螺蟹超必殺的海螺雨
+    this.rain.prime();
     this.clouds = [];                                    // 蘑菇雲（nuke.js）
     this.items = new ItemView(this.scene);
     this.traps = new TrapView(this.scene);   // 闖關的場地機關（甲板炮、洋流）
@@ -173,7 +178,7 @@ export class View {
   // 修羅護法身的殘影不收：那支著色器只有它用，收了下一隻熊放大招要重編
   drop(f) {
     if (f.ghost) this.scene.remove(f.ghost.m.root, f.ghost.d.root);
-    for (const o of [f.model.root, f.shadow, f.beam, ...f.stars, f.mark?.arc, f.mark?.lab, f.lane?.m, f.palm]) if (o) { this.scene.remove(o); release(o); }
+    for (const o of [f.model.root, f.shadow, f.beam, ...f.stars, f.mark?.arc, f.mark?.lab, f.lane?.m, f.palm, f.grudge]) if (o) { this.scene.remove(o); release(o); }
   }
   make(p, key, mk, alt) {
     const model = BUILD[p.ch]();
@@ -236,10 +241,12 @@ export class View {
 
     S.p.forEach((p, i) => this.updateFighter(S, p, this.fighters[i]));
     this.updateProjectiles(S);
+    this.duelMark(S);
     this.items.update(S, this.fighters, this.clock, dt, this.fx);
     this.traps.update(S, dt, this.clock, this.cam.x);
     this.stage.flow = this.traps.flow;            // 洋流：海雪、海草跟著偏（只有海底場景看）
     this.stage.update(dt, this.clock, [0, 1].map((t) => Math.max(0, ...this.fighters.filter((v, i) => S.p[i].team === t).map((v) => v.flash * 0.6))));
+    this.rain.update(dt, this.fx, (v) => { this.shake = Math.max(this.shake, v); });
     this.fx.update(dt);
     if (this.clouds.length) this.clouds = this.clouds.filter((c) => c.update(dt) || (c.dispose(), false));
     this.updateCamera(S, dt);
@@ -382,6 +389,12 @@ export class View {
         break;
       }
       case 'ithrow': {
+        if (e.eject) {                                   // 脫殼砲：身後噴一口水、殼飛出去
+          const x = e.x * U, pz = e.z * U;
+          this.fx.motes(x, 0.6, FOAM, 8, pz, 0.9); this.fx.shock(x, 0.6, SEA, 1.5, pz, 0.22); this.fx.dust(x, 0, 4, SAND, pz);
+          this.shake = Math.max(this.shake, 0.04);
+          break;
+        }
         if (e.tk) {                                      // 念力丟：東西原本躺的地方亮一下、冒電
           const x = e.x * U, pz = e.z * U, c = col(e.s);
           this.fx.glow(x, 0.5, c, 1.4, pz, 0.3); this.fx.bolts(x, 0.5, c, 4, 0.9, pz, 0.2); this.fx.groundRing(x, pz, c, 1.4, 0.3);
@@ -459,6 +472,43 @@ export class View {
         const p = S.p[e.s], C = CHARS[p.ch], x = p.x * U, y = C.h * U + 0.28, pz = p.z * U;
         this.fx.glow(x, y, '#ffd070', 1.0, pz, 0.3); this.fx.glow(x, y, '#ffffff', 0.4, pz, 0.3); this.fx.shock(x, y, '#ffe0a0', 0.8, pz, 0.28);
         this.fx.groundRing(x, pz, '#ffd070', 1.6, 0.32); this.fx.groundRing(x, pz, '#ffffff', 0.8, 0.22);
+        break;
+      }
+      // 單挑頭目出手前（bossai.js）：地上亮出這一招打得到的地方，預告多久亮多久
+      case 'warn': {
+        const life = Math.max(0.25, e.t / 60);
+        this.fx.zone(e.x * U, e.z * U, e.w * U, e.zr * 2 * U, '#ffe14a', life);
+        this.fx.zone(e.x * U, e.z * U, e.w * U * 0.96, e.zr * 2 * U * 0.9, '#ffffff', life * 0.6);
+        break;
+      }
+      // 兩個人打（coop.js）：換盯人、夾擊、丟隊友、砲彈撞到
+      case 'mark': {
+        const p = S.p[e.d], b = S.p[e.s];
+        this.fx.groundRing(p.x * U, p.z * U, '#ff3a6a', 2.6, 0.45); this.fx.glow(b.x * U, CHARS[b.ch].h * U, '#ff3a6a', 1.2, b.z * U, 0.3);
+        this.fighters[e.s].flash = Math.max(this.fighters[e.s].flash, 0.4);
+        break;
+      }
+      case 'pincer': {
+        const x = e.x * U, y = e.y * U, pz = e.z * U;
+        this.fx.flare(x, y, '#ffffff', 5, pz, 0.3); this.fx.rays(x, y, '#ffe14a', 3.6, pz, 0.35); this.fx.shock(x, y, '#ffe14a', 3.4, pz, 0.3);
+        this.fx.slash(x - 0.5, y, HOT, 1.4, pz); this.fx.slash(x + 0.5, y, HOT, 1.4, pz);
+        this.fighters[e.s].flash = 1;
+        this.shake = Math.max(this.shake, 0.12); this.punch = Math.max(this.punch, 0.7);
+        break;
+      }
+      case 'toss': { this.fx.dust(e.x * U, 0, 5, null, e.z * U); this.fx.groundRing(e.x * U, e.z * U, '#ffe9a0', 1.4, 0.3); break; }
+      case 'tosshit': {
+        const x = e.x * U, y = e.y * U, pz = e.z * U;
+        this.fx.flare(x, y, '#ffffff', 4, pz, 0.25); this.fx.shards(x, y, '#ffe9a8', 12, 5, pz); this.fx.shock(x, y, HOT, 2.6, pz, 0.28);
+        this.shake = Math.max(this.shake, 0.1); this.punch = Math.max(this.punch, 0.5);
+        break;
+      }
+      // 頭目爆甲（duel.js 霸體量表滿了）：全身一亮、一圈衝擊波
+      case 'poise': {
+        const p = S.p[e.s], x = p.x * U, pz = p.z * U, cy = CHARS[p.ch].h * U * 0.55;
+        this.fx.shock(x, cy, '#ffe14a', 3.6, pz, 0.35); this.fx.rays(x, cy, '#ffffff', 3.2, pz, 0.3); this.fx.groundRing(x, pz, '#ffe14a', 3.4, 0.45);
+        this.fighters[e.s].flash = 1;
+        this.shake = Math.max(this.shake, 0.08);
         break;
       }
       case 'wake': { const p = S.p[e.s]; this.fx.dust(p.x * U, 0, 5, null, p.z * U); this.fx.groundRing(p.x * U, p.z * U, '#b8a88e', 1.3, 0.3); break; }
@@ -566,6 +616,33 @@ export class View {
         if (e.a >= 0) { this.fx.motes(x, y, '#d8f6ff', 6, z, 0.8); this.shake = Math.max(this.shake, 0.05); }   // 把人彈回去：水花
         break;
       }
+      // 螺蟹：打在殼上（殼屑、一圈擋光，殼快破了冒裂光）、殼破（碎殼噴開）、套殼、海螺沖上岸
+      case 'shell': {
+        const x = e.x * U, y = e.y * U;
+        this.fx.block(x, y, z, '#ffe2c8'); this.fx.shards(x, y, CONCH, e.n < 50 ? 7 : 4, 2.4, z);
+        const v = this.fighters[e.s];
+        if (v) { v.jig.x = -0.08; v.jig.v = -1.5; }
+        if (e.n < 50) this.fx.bolts(x, y, '#fff2e0', 2, 0.5, z, 0.14);
+        break;
+      }
+      case 'shellbrk': {
+        const x = e.x * U, y = e.y * U;
+        this.fx.shards(x, y, CONCH, 16, 5, z); this.fx.shards(x, y, '#f7dcc4', 10, 4, z); this.fx.shock(x, y, '#ffe2c8', 2.0, z, 0.3); this.fx.glow(x, y, HOT, 1.2, z, 0.16);
+        this.shake = Math.max(this.shake, 0.06);
+        break;
+      }
+      case 'shwear': {
+        const x = e.x * U, v = this.fighters[e.s];
+        this.fx.dust(x, 0, 6, SAND, z); this.fx.glow(x, 0.7, col(e.s), 1.3, z, 0.2); this.fx.motes(x, 0.8, FOAM, 5, z, 0.8);
+        if (e.new) { this.fx.rays(x, 1.0, FOAM, 2.4, z, 0.3); this.fx.wave(x, z, SEA, 2.2, 0.4); }
+        if (v) v.flash = Math.max(v.flash, 0.3);
+        break;
+      }
+      case 'conchup': {
+        const x = e.x * U;
+        this.fx.wave(x, z, SEA, 1.8, 0.5); this.fx.motes(x, 0.3, FOAM, 8, z, 1.0); this.fx.glow(x, 0.4, '#fff0dc', 1.2, z, 0.3);
+        break;
+      }
       case 'pas': {
         const p = S.p[e.s], v = this.fighters[e.s];
         if (!p || !v) break;
@@ -575,6 +652,23 @@ export class View {
         break;
       }
       case 'crow': this.fx.shards(e.x * U, 1.0, '#2a2430', 8, 2.5, z); this.fx.glow(e.x * U, 1.0, '#9b6cff', 0.8, z, 0.2); break;   // 烏鴉從對手背後飛來（出發的地方掉幾根羽毛）
+      case 'scare': {                                      // 嘎嘎威嚇嚇到：被嚇的人頭上一圈白光往外炸、冒冷汗
+        const d = S.p[e.d];
+        if (!d) break;
+        const y = (d.y + CHARS[d.ch].h + 120) * U;
+        this.fx.rays(d.x * U, y, '#fff6c8', 1.6, d.z * U, 0.3); this.fx.glow(d.x * U, y, '#ffffff', 1.0, d.z * U, 0.22);
+        for (let i = 0; i < 4; i++) this.fx.speck(d.x * U + (Math.random() - 0.5) * 0.5, y - 0.2, '#bfe6ff', 1.4, d.z * U, 6);
+        break;
+      }
+      case 'grudge': {                                     // 鵝霸記上新的仇：那個人頭上紅光一閃
+        const d = S.p[e.d];
+        if (!d) break;
+        const y = (d.y + CHARS[d.ch].h + 260) * U;
+        this.fx.glow(d.x * U, y, '#ff4a3a', 1.2, d.z * U, 0.25); this.fx.motes(d.x * U, y, '#ff6a4a', 4, d.z * U, 0.4);
+        break;
+      }
+      case 'glide': { const p = S.p[e.s]; if (p) for (let i = 0; i < 6; i++) this.fx.speck(p.x * U + (Math.random() - 0.5) * 0.9, p.y * U + 0.6, '#fffaf0', 1.6, p.z * U, 2.5); break; }   // 張開翅膀：掉幾根羽毛
+      case 'flock': this.fx.dust(e.x * U, 0, 3, null, e.z * U); break;   // 鵝群一隻隻衝出來
       case 'slip': {                                       // 香蕉皮滑倒：香蕉碎片＋星光＋煙塵
         const x = e.x * U;
         this.fx.shards(x, 0.25, '#e4e83a', 10, 4.2, z); this.fx.shards(x, 0.35, '#a6f03c', 6, 3.2, z);
@@ -648,6 +742,8 @@ export class View {
     // 出招和被打要乾脆，直接套；其他狀態稍微緩一下，換狀態不會一跳
     const snap = p.act === 'atk' || p.act === 'hit' || p.act === 'block';
     for (const k in target) v.pose[k] = snap ? target[k] : v.pose[k] + (target[k] - v.pose[k]) * 0.45;
+    if (p.cb > 0 && p.act === 'air') { v.pose.tumble = (this.clock * 16) % (Math.PI * 2); v.pose.sq = -0.25; v.pose.aN = v.pose.aF = 1.2; }   // 被隊友丟出去：縮成一團翻滾（coop.js）
+    else if (v.pose.tumble && p.act !== 'fall') v.pose.tumble = 0;
     // 軟Q：姿勢的壓扁拉長外面再疊一層會晃的彈簧（落地、起跳、被打給它一下）；頓格、超必殺定格時停著
     if (!(p.stop > 0) && !(S.freeze > 0)) spring(v.jig, this.dt, 28, 0.28);
     const sq0 = v.pose.sq;
@@ -731,6 +827,13 @@ export class View {
     this.pasFx(S, p, v, C);
     // 海牛吐舌頭：出必殺技時伸長一點
     if (v.model.tongue) v.model.tongue.scale.y = m && m.kind !== 'n' ? 1.5 : 1;
+    if (v.model.shells) {                                  // 螺蟹揹的殼照 sim 換（脫殼、殼破、套新殼）；滾殼、縮殼、套殼的時候縮進去
+      shellShow(v.model, p.sh);
+      const id = m && (m.pose || m.id), end = m && (m.shut ? m.shut[1] : m.vx ? m.vx[m.vx.length - 1][0] : m.total - 4);
+      const want = p.sh && m && (id === 'shroll' || id === 'shut' || id === 'wear') && p.t > 2 && p.t < end ? 1 : 0;
+      v.tuck = (v.tuck || 0) + (want - (v.tuck || 0)) * 0.35;
+      crabTuck(v.model, v.tuck);
+    }
     // 舌頭、觸鬚（青蛙、鬚臉）：姿勢是 lash 的招，出手前 3 幀彈出去、打完 5 幀收回來；長度照打擊框最遠那格
     if (v.model.lash) {
       const L = v.model.lash;
@@ -766,9 +869,12 @@ export class View {
     this.elephantFx(S, p, v, m);
     this.gorillaFx(S, p, v, m, C);
     this.pandaFx(S, p, v, m, C);
+    this.gooseFx(S, p, v, m, C);
+    this.crabFx(S, p, v, m, C);
     this.stanceFx(p, v);
     // 海獅鼻子上的球：頂出去之後到收招前不在鼻子上
     if (v.model.ball) v.model.ball.visible = !(m && m.proj && p.t >= m.proj.at);
+    if (v.model.prop) v.model.prop.rotation.z += m && (m.id === 'spin' || m.id === 'maelstrom') ? 0.9 : p.act === 'walk' ? 0.25 : 0.08;   // 鐵錨號背上的螺旋槳
   }
 
   updateProjectiles(S) {
@@ -777,6 +883,7 @@ export class View {
       live.add(q.id);
       let m = this.projs.get(q.id);
       if (q.gr) { this.crackFx(S, q, m); continue; }
+      if (q.look === 'mine') { this.mineProj(S, q, m); continue; }   // 鐵錨號的深水炸彈
       if (q.look) { this.lookProj(S, q, m); continue; }          // 爛熊的苦無、大火球、烏鴉
       if (q.lob || q.aim) { this.fireProj(S, q, m); continue; }
       const shot = CHARS[S.p[q.o]?.ch]?.shot, ball = !!shot, arrow = ball && shot[2] === 'arrow';   // shot 第三格寫 'arrow' 的畫成一支箭（精靈弓箭手）
@@ -972,7 +1079,7 @@ export class View {
   lookProj(S, q, m) {
     const x = q.x * U, y = q.y * U, z = q.z * U;
     if (!m) {
-      m = q.look === 'kunai' ? kunaiMesh() : q.look === 'crow' ? crowMesh() : q.look === 'banana' ? bananaMesh() : q.look === 'leaf' ? leafMesh() : fireballMesh();
+      m = q.look === 'kunai' ? kunaiMesh() : q.look === 'crow' ? crowMesh() : q.look === 'banana' ? bananaMesh() : q.look === 'leaf' ? leafMesh() : q.look === 'goose' ? flockMesh() : fireballMesh();
       m.userData.gr = 1;                                 // 消失的時候不冒泡泡
       this.projs.set(q.id, m); this.scene.add(m);
     }
@@ -988,6 +1095,19 @@ export class View {
         if (q.fast && q.t % 2 === 0) this.fx.trail(x - Math.sign(q.vx || 1) * 0.15, y, '#a6f03c', 0.9, z, 0.08);
         else if (q.t % 4 === 0) this.fx.speck(x, y, '#e4e83a', 0.4, z, 0);
       }
+      return;
+    }
+    if (q.look === 'goose') {                            // 鵝群過境：兩隻鵝伸長脖子、翅膀半張往前衝，一顛一顛、揚塵
+      const dir = Math.sign(q.vx) || 1;
+      m.scale.set(dir, 1, 1);
+      m.position.y = 0;
+      m.children.forEach((b, i) => {
+        const s = Math.sin(this.clock * 22 + i * 2.3 + q.id);
+        b.position.y = b.userData.y0 + 0.05 * Math.abs(s);
+        b.userData.l.rotation.x = -(0.6 + 0.5 * s); b.userData.r.rotation.x = 0.6 + 0.5 * s;
+      });
+      if (q.t % 3 === 0) this.fx.dust(x - dir * 0.4, 0, 1, null, z);
+      if (q.t % 7 === 0) this.fx.speck(x - dir * 0.3, 0.6, '#fffaf0', 1.2, z, 2.5);
       return;
     }
     if (q.look === 'leaf') {                             // 竹葉（坐禪葉陣射出去的）：平平地自己轉著飛，拖一點綠光
@@ -1068,7 +1188,7 @@ export class View {
     } else v.bUp = 0;
   }
   // 被動好了的樣子（角色表 pas，只看狀態）：胖鼠爪上劈啪、鼻象身上閃粉色岩光、海牛身上冒青色氣、
-  // 臘腸狗跑步揚塵拖光（越快越多）、企鵝血越少身上飄越多火星
+  // 臘腸狗跑步揚塵拖光（越快越多）、興奮一半以上冒光點、企鵝血越少身上飄越多火星
   pasFx(S, p, v, C) {
     const P = C.pas;
     if (!P || p.hp <= 0 || p.act === 'down' || p.act === 'ko') return;
@@ -1079,11 +1199,44 @@ export class View {
     else if (P.k === 'zoom' && p.pv > 0 && p.act === 'run' && v.fxT % Math.max(2, 8 - (p.pv / 50 | 0)) === 0) {
       this.fx.dust(x - p.face * C.w * U, 0, 1, null, z);
       this.fx.trail(x - p.face * C.w * U * 1.4, (p.y + C.h * 0.4) * U, c, 0.4 + p.pv / P.max, z, 0.08);
-    } else if (P.k === 'ember' && p.hp < p.mhp && v.fxT % Math.max(3, 22 - ((p.mhp - p.hp) * 20 / p.mhp | 0)) === 0) this.fx.embers(x, by(), z, 1, C.w * U * 2);
+    } else if (P.k === 'zoom' && p.pv >= P.max / 2 && v.fxT % (p.pv >= P.max ? 5 : 11) === 0) this.fx.motes(x + (Math.random() - 0.5) * C.w * U * 2, by(), c, 1, z, 0.4);   // 興奮一半以上身上冒光點，滿了更多
+    else if (P.k === 'ember' && p.hp < p.mhp && v.fxT % Math.max(3, 22 - ((p.mhp - p.hp) * 20 / p.mhp | 0)) === 0) this.fx.embers(x, by(), z, 1, C.w * U * 2);
     else if (P.k === 'fury' && (p.pv >= P.max || p.pv < 0) && v.fxT % 5 === 0) {
       this.fx.motes(x + (Math.random() - 0.5) * C.w * U * 2, by(), c, 2, z, 0.55);
       if (v.fxT % 10 === 0) this.fx.speck(x + (Math.random() - 0.5) * 0.5, by(), '#fff099', 0.6, z, -1.8, 0.7);
     }
+  }
+  // 螺蟹：滾殼、橫行、挖殼揚沙；萬螺潮湧腳下捲浪、每一波海螺從天上砸下來（shellrain.js，提早 FALL 幀放手、打中那一下落地）、最後一波多一顆巨大的海螺
+  crabFx(S, p, v, m, C) {
+    if (p.ch !== 'crab' || !m) return;
+    const x = p.x * U, z = p.z * U;
+    if ((m.id === 'roll' || m.id === 'side') && v.fxT % 3 === 0) this.fx.dust(x, 0, 2, SAND, z);
+    if (m.id === 'dig' && p.t > 6 && p.t < 40 && v.fxT % 4 === 0) this.fx.dust(x + p.face * 0.4, 0, 3, SAND, z);
+    if (m.id !== 'tide') return;
+    const H = m.hits, wide = H[0].box[2] * U, d = (H[0].zr || 300) * U;
+    if (p.t < H[0].on[0] && v.fxT % 3 === 0) { this.fx.implode(x, 0.6, SEA, 2.0, 6, z, 0.35); this.fx.glow(x, 0.15, SEA, 2.2, z, 0.2); }
+    const FALL = 18, s0 = S.f - p.t;                                // s0：這一招從哪一幀開始（同一招只放一次；畫面慢、跳幀也照樣放）
+    if (v.tideS !== s0) { v.tideS = s0; v.tideD = 0; v.tideH = 0; }
+    for (let i = 0; i < H.length; i++) {
+      const last = i === H.length - 1, at = H[i].on[0], go = Math.max(1, at - FALL);
+      if (p.t >= go && p.t < at && v.tideD === i) {                 // 放手：這一波的海螺從天上掉下來，打中那一下剛好落地
+        v.tideD = i + 1;
+        const T = (at - p.t) / 60;
+        for (let k = 0; k < (last ? 16 : 7 + i * 2); k++) {
+          const hx = x + p.face * (0.2 + Math.random() * 0.95) * wide, hz = z + (Math.random() * 2 - 1) * d;
+          this.rain.drop(hx, hz, T * (0.85 + Math.random() * 0.3), 1.1 + Math.random() * 0.7);
+        }
+        if (last) this.rain.drop(x + p.face * wide * 0.45, z, T, 4.2, 1);   // 最後一波：一顆巨大的海螺
+      }
+      if (p.t >= at && v.tideD === i) v.tideD = i + 1;              // 畫面慢到整段放手的時間都跳過：這一波不掉了
+      if (p.t < at || v.tideH !== i) continue;
+      v.tideH = i + 1;
+      this.fx.wave(x + p.face * wide * 0.5, z, SEA, last ? 7 : 4, last ? 0.8 : 0.45);
+      this.fx.pulse(x + p.face * wide * 0.5, z, wide, d * 2, SEA, last ? 0.6 : 0.3);
+      this.shake = Math.max(this.shake, last ? 0.12 : 0.05);
+      if (last) this.fx.rays(x + p.face * wide * 0.5, 1.2, FOAM, 4, z, 0.45);
+    }
+    if (p.t >= H[0].on[0] - FALL && p.t <= H[H.length - 1].on[0] && v.fxT % 2 === 0) this.fx.motes(x + p.face * Math.random() * wide, 0.2, FOAM, 2, z + (Math.random() * 2 - 1) * d, 0.8);   // 整片地上一直起浪花
   }
   // 竹僧：卸架著的時候兩掌之間一圈青綠的氣在轉；坐禪葉陣竹葉繞著身體轉；終結技亮出範圍；萬竹沖天氣浪、竹林、光柱；
   // 醉倒撲到地上、躺著滾揚一點土；坐著躺著（被動懶回魔快）偶爾冒一顆綠光
@@ -1236,6 +1389,34 @@ export class View {
       }
     }
   }
+  // 鵝霸：記仇的人頭上浮一個紅色「仇」字（最後一秒閃）；滑翔時翅尖拖兩道白光、偶爾掉羽毛；
+  // 嘎嘎威嚇叫的那段嘴前一圈一圈聲浪往前推、地上一圈；翅膀上搧拍下去那一下地上揚一圈塵；鵝群過境叫的時候羽毛亂飛
+  gooseFx(S, p, v, m, C) {
+    if (C.pas?.k === 'grudge') {
+      const o = p.pv ? S.p[p.pv - 1] : null;
+      if (o && !v.grudge) { v.grudge = new THREE.Sprite(owned(new THREE.SpriteMaterial({ map: grudgeTex(), depthTest: false, transparent: true }))); v.grudge.scale.set(0.42, 0.42, 1); v.grudge.renderOrder = 20; this.scene.add(v.grudge); }
+      if (v.grudge) {
+        v.grudge.visible = !!o && (p.pt > 60 || Math.floor(this.clock * 8) % 2 === 0);
+        if (o) v.grudge.position.set(o.x * U, (o.y + CHARS[o.ch].h + 260) * U + 0.04 * Math.sin(this.clock * 4), o.z * U);
+      }
+    }
+    if (!m || p.ch !== 'goose') return;
+    const x = p.x * U, z = p.z * U, id = m.pose || m.id;
+    if (id === 'glide' && m.glide && p.t < m.glide.at && p.chg > 0) {
+      if (v.fxT % 2 === 0) for (const s of [-1, 1]) this.fx.trail(x - p.face * 0.3, p.y * U + 0.75, '#fffaf0', 0.7, z + s * 0.55, 0.07);
+      if (v.fxT % 9 === 0) this.fx.speck(x, p.y * U + 0.6, '#fffaf0', 0.8, z, 2);
+    }
+    if (id === 'honk') {
+      const a0 = m.hits[0].on[0], a1 = m.hits[0].on[1] + 8;
+      if (p.t >= a0 && p.t <= a1 && v.fxT % 3 === 0) {
+        const k = (p.t - a0) / Math.max(1, a1 - a0);
+        this.fx.shock(x + p.face * (0.7 + 0.8 * k), 1.0, '#fff3d0', 1.0 + 1.2 * k, z, 0.22);
+        if (p.t === a0) this.fx.groundRing(x + p.face * 0.6, z, '#fff3d0', 2.6, 0.45);
+      }
+    }
+    if (id === 'flap' && p.t === m.hits[1].on[0]) { this.fx.dust(x + p.face * 0.3, 0, 6, null, z); this.fx.groundRing(x + p.face * 0.3, z, '#fffaf0', 1.8, 0.35); }
+    if (id === 'flock' && p.t < m.vx[1][0] && v.fxT % 4 === 0) this.fx.speck(x + (Math.random() - 0.5) * 1.2, 1.1, '#fffaf0', 1.6, z, 2.5);
+  }
   // 臘腸狗：長長臘腸（前半身往前推、中間拉長；拉的時候轉成正側面，不然會往鏡頭伸）、耳旋風耳朵往外甩、鑽褲襠揚土、埋骨頭扒土
   dogFx(S, p, v, m) {
     const M = v.model, id = m && (m.pose || m.id);
@@ -1326,6 +1507,44 @@ export class View {
       if (q.t % 4 === 0) this.fx.embers(x, 0.1, z, 1, w);
     }
   }
+  // 單挑兩個人打：頭目盯著的那個人腳下一圈紅色瞄準環（coop.js 的 ai.mk），一個人打的時候不畫
+  duelMark(S) {
+    const boss = S.duel ? S.p[S.boss] : null, mk = boss && boss.hp > 0 && boss.ai ? S.p[boss.ai.mk] : null;
+    const on = !!mk && mk.hp > 0 && S.p.filter((f) => f.pl >= 0 && f.hp > 0).length > 1;
+    if (!this.markRing) { if (!on) return; this.markRing = ringMesh('#ff3a6a'); this.markRing.renderOrder = 2; this.scene.add(this.markRing); }
+    this.markRing.visible = on;
+    if (!on) return;
+    const s = CHARS[mk.ch].w * U * 2.6 * (1 + 0.08 * Math.sin(this.clock * 9));
+    this.markRing.position.set(mk.x * U, 0.05, mk.z * U);
+    this.markRing.scale.set(s, s, 1);
+    this.markRing.material.opacity = 0.75 + 0.25 * Math.sin(this.clock * 9);
+  }
+  // 深水炸彈（鐵錨號）：落點一圈往中間縮、氣泡往下沉；炸的那一下一根水柱往上衝、水花往外噴
+  mineProj(S, q, m) {
+    const x = q.x * U, z = q.z * U;
+    if (!m) {
+      m = new THREE.Group(); m.userData.gr = 1;
+      m.userData.ring = ringMesh('#bff4ff'); m.add(m.userData.ring); m.userData.w0 = q.wt;
+      this.projs.set(q.id, m); this.scene.add(m);
+    }
+    const u = m.userData;
+    m.position.set(x, 0, z);
+    if (q.wt) {
+      const k = q.wt / Math.max(1, u.w0);
+      u.ring.position.set(0, 0.03, 0);
+      u.ring.scale.setScalar(0.8 + 1.6 * k);
+      u.ring.material.opacity = 0.5 + 0.5 * (1 - k) * (0.7 + 0.3 * Math.sin(this.clock * 40));
+      if (q.t % 3 === 0) this.fx.speck(x + (Math.random() - 0.5) * 0.5, 1.6 + Math.random(), '#dff8ff', 0.6, z, -4, 0.5);
+      return;
+    }
+    u.ring.visible = false;
+    if (q.bt && !u.boom) {
+      u.boom = 1;
+      this.fx.pillar(x, z, '#9fe8ff', 3.2); this.fx.wave(x, z, '#bff4ff', 2.4, 0.45); this.fx.groundRing(x, z, '#ffffff', 1.6, 0.3);
+      for (let i = 0; i < 14; i++) this.fx.speck(x + (Math.random() - 0.5) * 0.4, 0.3 + Math.random() * 1.4, i & 1 ? '#ffffff' : '#9fe8ff', 3, z, 6, 1.2);
+      this.shake = Math.max(this.shake, 0.06);
+    }
+  }
   // 地裂：沒有本體，前端走過的地方一段段裂開，前端一團電弧、碎石往上噴；炸開的那幾幀柱子裡劈啪
   crackFx(S, q, m) {
     const x = q.x * U, z = q.z * U, c = CHARS[S.p[q.o]?.ch]?.pal?.[0] || '#f2a93b';
@@ -1346,7 +1565,7 @@ export class View {
   // 鏡頭從斜上方往下看地板，跟著場上的人左右移；人散得開就拉遠
   updateCamera(S, dt) {
     // 闖關只跟玩家（敵人從畫面外走進來）；全倒了也照樣看著玩家倒下的地方
-    let live = S.quest ? S.p.filter((p) => p.pl >= 0 && p.gone !== 3) : S.p.filter((p) => p.pad >= 0 || p.hp > 0);
+    let live = S.quest ? S.p.filter((p) => (p.pl >= 0 && p.gone !== 3) || (S.duel && p.i === S.boss && p.hp > 0)) : S.p.filter((p) => p.pad >= 0 || p.hp > 0);   // 單挑頭目：鏡頭把頭目也框進來
     if (!live.length) live = S.p.filter((p) => p.pl >= 0 || p.pad >= 0);
     if (!live.length) live = S.p;
     const xs = live.map((p) => p.x * U), zs = live.map((p) => p.z * U);
@@ -1369,7 +1588,14 @@ export class View {
       cx = p.x * U + p.face * 1.1; cz = p.z * U; d = 4.7 - 0.6 * u;
       if (en.k === 0 || this.enCut !== en.i) { this.enCut = en.i; this.cam.x = cx; this.cam.z = cz; this.cam.d = d + 0.5; }   // 換人直接切過去
     } else this.enCut = -1;
-    this.low = (this.low || 0) + ((en ? 1 : 0) - (this.low || 0)) * (1 - Math.pow(0.002, dt));
+    // 單挑開場：前四分之三鏡頭貼著頭目、壓低往上看，頭目站右邊、左邊留給名字（hud 的 bossin）；最後拉回去看全場
+    const bi = S.duel && S.ph === 'intro' && S.pt < DUEL_INTRO * 0.75 ? S.p[S.boss] : null;
+    if (bi) {
+      const u = Math.min(1, S.pt / (DUEL_INTRO * 0.75));
+      cx = bi.x * U + bi.face * 2.2; cz = bi.z * U; d = 6.6 - 0.9 * u;
+      if (!this.biCut) { this.biCut = 1; this.cam.x = cx; this.cam.z = cz; this.cam.d = d + 0.6; }
+    } else this.biCut = 0;
+    this.low = (this.low || 0) + ((en || bi ? 1 : 0) - (this.low || 0)) * (1 - Math.pow(0.002, dt));
     const half = d * Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect;
     const lo = (S.lo ?? -STAGE_HALF) * U + half - 0.6, hi = (S.hi ?? STAGE_HALF) * U - half + 0.6;
     cx = lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, cx));
@@ -1464,6 +1690,37 @@ function shade(root) {
 
 // 苦無（朝 +x，長約 0.33）：刀身、握柄、尾巴的環
 // 一群烏鴉（朝 +x）：五隻，每隻身體、頭、嘴、兩片翅膀（view 拍）
+// 鵝群過境的一隻（其實兩隻一前一後，朝 +x）：胖身體、伸長的脖子往前、橘嘴橘腳、兩片翅膀（view 拍）
+export function flockMesh() {
+  const g = new THREE.Group(), W = '#f6f2e6', O = '#f08a24';
+  for (const [bx, bz, s] of [[0, 0, 1], [-0.55, 0.28, 0.85]]) {
+    const b = new THREE.Group(), k = kit(b);
+    k.ball(0.26, W, 0, 0.3, 0, { sx: 1.25, sy: 0.85, sz: 0.95 });
+    k.caps(0.06, 0.32, W, 0.24, 0.5, 0, { rz: -1.0 });                               // 脖子往前伸
+    k.ball(0.09, W, 0.42, 0.62, 0, { sx: 1.2 });
+    k.cone(0.045, 0.16, O, 0.56, 0.6, 0, { rz: -Math.PI / 2 - 0.1, line: false });
+    k.ball(0.012, INK_GOOSE, 0.45, 0.66, 0.07, { line: false });
+    k.ball(0.07, O, -0.05, 0.03, 0.08, { sx: 1.3, sy: 0.25, sz: 0.9, line: false });   // 腳
+    const wing = (sd) => { const j = new THREE.Group(); j.position.set(0, 0.42, sd * 0.18); kit(j).ball(0.16, '#e6e0d0', -0.08, 0, sd * 0.14, { sx: 1.3, sy: 0.14, sz: 1.0 }); b.add(j); return j; };
+    b.userData.l = wing(1); b.userData.r = wing(-1); b.userData.y0 = 0;
+    b.position.set(bx, 0, bz); b.scale.setScalar(s); b.rotation.y = -0.35;           // 往鏡頭轉一點，翅膀才看得到面
+    g.add(b);
+  }
+  return g;
+}
+const INK_GOOSE = '#1a1410';
+// 記仇的「仇」字（紅字、深色描邊）：畫一次大家共用
+let GRUDGE_TEX = null;
+function grudgeTex() {
+  if (GRUDGE_TEX) return GRUDGE_TEX;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.font = "900 96px 'Noto Serif TC', 'PMingLiU', serif"; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 14; g.strokeStyle = '#2a0c08'; g.strokeText('仇', 64, 68);
+  g.fillStyle = '#ff4a3a'; g.fillText('仇', 64, 68);
+  GRUDGE_TEX = new THREE.CanvasTexture(c);
+  return GRUDGE_TEX;
+}
 export function crowMesh() {
   const g = new THREE.Group(), C = '#1e1a24';
   for (const [bx, by, bz, s] of [[0, 0, 0, 1], [-0.35, 0.16, 0.22, 0.85], [-0.3, -0.12, -0.26, 0.9], [-0.68, 0.05, 0.06, 0.8], [-0.58, 0.24, -0.12, 0.75]]) {

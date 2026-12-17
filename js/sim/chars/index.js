@@ -17,6 +17,8 @@ import dog from './dog.js';
 import bear from './bear.js';
 import gorilla from './gorilla.js';
 import panda from './panda.js';
+import crab from './crab.js';
+import goose from './goose.js';
 import fox from './fox.js';
 import owl from './owl.js';
 import boar from './boar.js';
@@ -26,11 +28,12 @@ import mage from './mage.js';
 import robot from './robot.js';
 import worker from './worker.js';
 import alien from './alien.js';
+import anchor from './anchor.js';
 import { SYS } from '../moves.js';
 import { ITEM_MOVES } from '../items.js';
 import { TRAP_MOVES } from '../traps.js';
 
-export const ALL = [manatee, marmot, elephant, penguin, dog, bear, gorilla, panda, sealion, hammer, squid, frog, mushroom, moss, dwarf, fox, owl, boar, warrior, archer, mage, robot, worker, alien];
+export const ALL = [manatee, marmot, elephant, penguin, dog, bear, gorilla, panda, goose, crab, sealion, hammer, squid, frog, mushroom, moss, dwarf, fox, owl, boar, warrior, archer, mage, robot, worker, alien, anchor];
 export const ROSTER = ALL.filter((c) => !c.npc);
 export const CHARS = Object.fromEntries(ALL.map((c) => [c.id, c]));
 

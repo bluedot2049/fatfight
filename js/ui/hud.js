@@ -12,7 +12,7 @@ import { QUESTS } from '../sim/quests/index.js';
 import { btnName, keyName, KEYMAP, device } from './keys.js';
 import { pickKind } from '../sim/item.js';
 import { pasMeter, newFighter } from '../sim/fighter.js';
-import { newQuest } from '../sim/quest.js';
+import { newQuest, DUEL_INTRO } from '../sim/quest.js';
 import { CHARS, MOVES, ROSTER } from '../sim/chars/index.js';
 import { cmdHtml, withKeys } from './menu.js';
 import { gt, gtSet } from './gt.js';
@@ -23,6 +23,7 @@ import { frame } from './ornate.js';
 import { BY as CARD, ACT, cardList } from '../sim/card.js';
 import { CARDS } from '../sim/cards.js';
 import { FLOORS, KIND } from '../sim/route.js';
+import { charOf } from '../sim/card.js';
 
 // 路線圖上的房間特色（關卡表每間房的 tag）
 const roomTag = (S, n) => { const Q = QUESTS[S.quest]; return (n.k === 'f' ? Q.fights[n.t] : n.k === 'e' ? Q.elites[n.t] : null)?.tag || ''; };
@@ -63,7 +64,8 @@ export class Hud {
         <div class="announce"></div>
         <div class="ecard"><i class="streak"></i><div class="who"><em></em><b></b><small></small></div><p class="poem"></p></div>
         <div class="moves" hidden></div>
-        <div class="boss"><div class="bn"><b></b></div><div class="hp"><i class="trail"></i><i class="fill"></i></div></div>
+        <div class="boss"><div class="bn"><b></b></div><div class="hp"><i class="trail"></i><i class="fill"></i><i class="mid"></i></div><div class="po"><span>霸體</span><i><b></b></i></div></div>
+        <div class="bossin"><i class="band"></i><div class="bi"><small class="pl"></small><b class="nm"></b><p class="say"></p></div></div>
         <div class="goarrow"><b>前進</b><i></i></div>
         <div class="tide"><i class="l"></i><b>洋流</b><i class="r"></i></div>
         <div class="cont"><h3>接關</h3><b class="n"></b><p></p></div>
@@ -201,10 +203,12 @@ export class Hud {
     S.pick = null; me.ck = '';
     upd();
     // 選路：路線圖、走得到的閃、游標那個
-    S.way = { o: S.rt[1].map((n, i) => i), c: 0, d: -1, t: 0 };
-    upd();
-    await frames(8);
-    S.way = null;
+    if (S.rt[1]) {                                    // 單挑頭目沒有路線圖
+      S.way = { o: S.rt[1].map((n, i) => i), c: 0, d: -1, t: 0 };
+      upd();
+      await frames(8);
+      S.way = null;
+    }
     this.event({ k: 'rest', s: 0 }, S);
     // 營火的選項（休息那張是 ACT 的特別卡）
     me.ck = 'reach';
@@ -277,7 +281,8 @@ export class Hud {
     this.trail = [HP, HP]; this.last = [{}, {}]; this.cdmg = [0, 0]; this.comboT = [0, 0]; this.rd = null;
     this.q = {};
     $('.announce', this.root).className = 'announce';
-    for (const c of ['.boss', '.goarrow', '.cont']) $(c, this.root).classList.remove('on');
+    for (const c of ['.boss', '.goarrow', '.cont', '.bossin']) $(c, this.root).classList.remove('on');
+    this.bion = false;
     for (const b of this.ebars) b.classList.remove('on');
     for (const o of this.pops) { o.t = 9; o.el.classList.remove('on'); }
     $('.tide', this.root).className = 'tide'; $('.thint', this.root).classList.remove('on');
@@ -355,6 +360,7 @@ export class Hud {
     }
     if (this.mvOn && this.mvRows) { const mp = S.p[this.mvIdx]?.mp ?? 0; for (const [r, c] of this.mvRows) r.classList.toggle('low', mp < c); }
     if (this.annT > 0) { this.annT -= dt; if (this.annT <= 0) $('.announce', this.root).classList.remove('on'); }
+    if (this.bion && !(S.duel && S.ph === 'intro' && S.pt < DUEL_INTRO * 0.8)) { this.bion = false; $('.bossin', this.root).classList.remove('on'); }   // 照開場的幀收（不照秒數：慢的電腦跑不滿 60 幀）
   }
 
   // 闖關：命、分數、頭目血條、敵人頭上的小血條、前進箭頭、接關倒數
@@ -378,16 +384,23 @@ export class Hud {
     // 一起上的頭目（營火三冒險者）：一條血條算三個人加起來的，名字照關卡表的 bossName
     const pack = boss && boss.pack ? S.p.filter((f) => f.pack && f.team === boss.team) : null;
     const bmax = pack ? pack.reduce((a, f) => a + f.mhp, 0) : boss ? boss.mhp : 1, bhp = pack ? pack.reduce((a, f) => a + Math.max(0, f.hp), 0) : boss ? Math.max(0, boss.hp) : 0;
-    const bon = !!boss && (pack ? pack.some((f) => f.gone !== 2) : boss.gone !== 2);
+    const bon = !!boss && (pack ? pack.some((f) => f.gone !== 2) : boss.gone !== 2) && !(S.duel && S.ph === 'intro');   // 單挑：開場報完名字才出血條
     if (bon !== q.bon) {
       q.bon = bon; bel.classList.toggle('on', bon);
       if (bon) { setPal(bel, boss.ch); $('.bn b', bel).textContent = (pack && QUESTS[S.quest]?.bossName) || CHARS[boss.ch].full; q.btr = bmax; }
+      bel.classList.toggle('duel', !!S.duel);
     }
     if (bon) {
       const hp = bhp, hurt = (pack || [boss]).some((f) => f.act === 'hit' || f.act === 'fall');
       q.btr = hp < q.btr ? Math.max(hp, q.btr - bmax * dt * (hurt ? 0.05 : 0.5)) : hp;
       $('.fill', bel).style.width = `${hp / bmax * 100}%`;
       $('.trail', bel).style.width = `${q.btr / bmax * 100}%`;
+      // 單挑：血條中間一刻（打到這裡進第二階段）、底下霸體量表（duel.js：累積到滿就爆甲反擊；快滿了發亮）
+      if (S.duel) {
+        const P = charOf(boss).boss?.poise, v = P ? Math.min(1, (boss.bp | 0) / P.max) : 0;
+        bel.classList.toggle('r2', boss.rage === 2);
+        if (v !== q.bpv) { q.bpv = v; $('.po b', bel).style.width = `${v * 100}%`; bel.classList.toggle('hot', v >= 0.75); }
+      }
     }
     // 敵人頭上：小血條跟著人走（頭目用下面那條）
     let n = 0;
@@ -561,6 +574,16 @@ export class Hud {
     a.className = `announce on a-${kind}`;      // a- 開頭：不然 round 會跟中間的回合章撞名
     this.annT = sec;
   }
+  // 單挑開場（洛克人那樣）：一條斜的色帶從右邊掃進來，上面在哪一關、頭目全名（大字）、進場那句話；鏡頭同時推到頭目面前（view updateCamera）
+  bossIntro(S, e) {
+    const el = $('.bossin', this.root), f = S.p[e.s], Q = QUESTS[S.quest], c = CHARS[f.ch];
+    setPal(el, f.ch);
+    $('.pl', el).textContent = `${Q.name}・頭目`;
+    $('.nm', el).innerHTML = gt(c.full, { sw: 0.05, k: 0.06 });
+    $('.say', el).textContent = e.say ? `「${e.say}」` : '';
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    this.bion = true;
+  }
   // 緞帶從那一邊展開：超必殺招式名、破防
   callout(side, text, label = '') {
     const c = this.el[side].sup;
@@ -582,7 +605,13 @@ export class Hud {
     const sideOf = (s) => { const k = this.players(S).indexOf(S.p[s]); return k >= 0 ? k : 1; };   // 不是玩家的（闖關的敵人）算右邊
     switch (e.k) {
       case 'stage': this.announce(`第${N[e.n - 1] || e.n}關`, 2.2, 'round', e.name); break;
-      case 'boss': this.callout(1, e.name || CHARS[S.p[e.s].ch].full, e.say || '頭目'); break;      // 關卡表的 bossSay：頭目進場說的一句話
+      case 'boss':
+        if (S.duel && e.say !== undefined) { this.bossIntro(S, e); break; }                        // 單挑開場：左半邊大字報名字
+        this.callout(1, e.name || CHARS[S.p[e.s].ch].full, e.say || (S.duel ? '第二階段' : '頭目')); break;      // 關卡表的 bossSay：頭目進場說的一句話
+      case 'poise': { const b = $('.boss', this.root); b.classList.remove('brk'); void b.offsetWidth; b.classList.add('brk'); this.flash(0.18); break; }   // 爆甲：量表閃一下
+      case 'mark': this.callout(sideOf(e.d), '被盯上', ''); break;                                      // 單挑兩個人打（coop.js）：頭目換盯人
+      case 'pincer': this.callout(sideOf(e.a), '夾擊', '合作'); this.callout(sideOf(e.b), '夾擊', '合作'); break;
+      case 'tosshit': this.callout(sideOf(e.s), '人肉砲彈', '合作'); break;
       case 'clear': this.announce('過關', 3.5, 'go'); this.flash(0.4); break;
       case 'bonus': {                                 // 打法分：打中的地方浮「＋150 炮擊」
         const o = this.pops[this.popN++ % this.pops.length];

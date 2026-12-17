@@ -9,6 +9,7 @@ import { sweepFront, orbitStep, paceLen } from './moves.js';
 import { newHistory, record, pressed, pressedBoth, consume, consumeCommand, command, tapTwice, useTap, holding, dirX, dirZ } from './input.js';
 import { ITEMS, WEAR_SWING } from './items.js';
 import { useTrap } from './trap.js';
+import { shellInit, specialMove, shellSpeed, wearTry, shellMove, shellStep, shellMeter } from './shell.js';
 import { heldItem, pickTry, slidePick, itemAct, keepSipping, dropItem, wear, spawnItem, giveItem, flingItem, hurlItem } from './item.js';
 
 export const FREE = new Set(['stand', 'walk', 'crouch', 'sit', 'lie']);
@@ -52,8 +53,10 @@ export function newFighter(ch, i, team, x, face) {
     packI: -1, packF: -9999,      // 闖關：一起上的頭目（營火三冒險者）現在誰帶頭打我、從第幾幀起（ai.js packTok）
     tokF: -9999,                  // 闖關：敵人上一次拿到打我的攻擊權是第幾幀（ai.js 輪流上）
     pv: 0,                        // 被動的計時（角色表 pas，每一種怎麼數寫在 pasStep）
+    pt: 0,                        // 被動的第二個計時（臘腸狗：打中之後還有幾幀不掉興奮）
     mgz: 0, mgx: 0,               // 出招吸附還要往前後、往前拉多少（startMove 定，打到之前拉完）
     H: newHistory(),
+    ...(CHARS[ch].shell ? shellInit(CHARS[ch]) : {}),   // 揹殼的（螺蟹）：sh 揹著什麼、shp 殼還耐打多少、sht 光溜溜多久了（shell.js）
   };
 }
 
@@ -123,13 +126,14 @@ function trySpecial(S, f) {
   const btn = c.btn === BA ? 'A' : 'J';
   for (const s of [...C.supers, ...C.specials]) {
     if (s.d !== c.d || s.btn !== btn) continue;
-    if (f.mp < s.m.mp) return false;
-    if (s.m.proj && !s.m.proj.peel && S.pr.some((q) => q.o === f.i && q.mv === s.m.id)) return false;   // 同一招一次只能有一顆（香蕉皮除外，最多 max 個）
-    if (s.m.spawn && S.it.some((q) => q.own === f.i)) return false;                    // 自己放的東西（骨頭）還在就不能再放
+    const sm = specialMove(f, movesOf(f), s);                               // 螺蟹光溜溜的時候換成 bare 那招
+    if (f.mp < sm.mp) return false;
+    if (sm.proj && !sm.proj.peel && S.pr.some((q) => q.o === f.i && q.mv === sm.id)) return false;   // 同一招一次只能有一顆（香蕉皮除外，最多 max 個）
+    if (sm.spawn && S.it.some((q) => q.own === f.i)) return false;                    // 自己放的東西（骨頭）還在就不能再放
     if (c.d === 'f') f.face = c.x;
     consumeCommand(f.H, c);
     if (f.item >= 0) dropItem(S, f, 0);                                    // 放必殺：手上的東西掉在腳邊
-    startMove(S, f, s.m);
+    startMove(S, f, sm);
     return true;
   }
   return false;
@@ -413,7 +417,7 @@ export function think(S, f, noInput) {
   if ((k = pressed(H, BD)) >= 0) { consume(H, k); setAct(f, 'guard'); f.cr = 0; f.vx = f.vz = 0; return; }
   if ((k = pressed(H, BJ)) >= 0) { consume(H, k); f.runJ = 0; f.cr = 0; setAct(f, 'pre'); return; }
   // 蹲下去撿：空手、腳邊有東西。蹲跟攻一起按（同一幀）是下段，不撿
-  if (!f.ik && (k = pressed(H, BS)) >= 0 && pressed(H, BA) < 0 && pickTry(S, f, startMove)) { consume(H, k); return; }
+  if (!f.ik && (k = pressed(H, BS)) >= 0 && pressed(H, BA) < 0 && (wearTry(S, f, startMove) || pickTry(S, f, startMove))) { consume(H, k); return; }   // 螺蟹蹲在重物上是套殼
   // 有架勢的（竹僧）：蹲＝跌坐，直接坐下去（沒有蹲）；一起按的攻留著，坐下去就出坐戳
   const St = !f.ik && charOf(f).stance;
   if (St && (k = pressed(H, BS)) >= 0) { consume(H, k); if (dx) f.face = dx; startMove(S, f, movesOf(f)[St.sit.dn]); return; }
@@ -443,10 +447,11 @@ export function think(S, f, noInput) {
 // 被動（角色表 pas，每隻一個；k 是哪一種，數字都在角色表）。f.pv 是被動的計時，每回合、復活歸零（newFighter）：
 //   zap 狂雷附體（胖鼠）、hide 象皮（鼻象）、fat 肥肉緩衝（海牛）：冷卻還剩幾幀，0＝好了；用掉的那下在 combat.js applyHit 設回 cd。
 //       zap 寫 under 的話鑽地中冷卻跑 under 倍。好了那幀送 pas 事件
-//   zoom 興奮搖尾（臘腸狗）：跑速多了幾‰（打中加 per、最多 max，每 drop 幀掉 1；被打不清空）
+//   zoom 興奮搖尾（臘腸狗）：興奮幾‰（跑速加這麼多、傷害加 dm％ 倍；打中加 per、最多 max，打中後 hold 幀不掉（f.pt），之後每 drop 幀掉 1；被打不清空）
 //   ember 越燒越旺（企鵝）：不用計時，回魔在 advance 照血算
 //   crow 烏鴉（爛熊）：每 every 幀從最近的敵人背後飛來一群烏鴉，穿過去、每人打一次（從背後來，擋不住；不痛，打斷人）
 //   lazy 懶（竹僧）：不用計時，坐著躺著回魔在 advance 照架勢算
+//   grudge 記仇（鵝霸）：f.pv 記仇的人的編號＋1（0＝沒有）、f.pt 還剩幾幀；到 0 或那個人出局就忘了
 // 倒地、出局的時候不算；KO 之後停住
 export function pasStep(S, ko) {
   if (ko) return;
@@ -455,8 +460,10 @@ export function pasStep(S, ko) {
     const P = charOf(f).pas;
     if (!P || f.hp <= 0 || f.gone || f.act === 'ko') continue;
     if (P.k === 'crow') crow(S, f, P);
-    else if (P.k === 'zoom') { if (f.pv > 0 && S.f % P.drop === 0) f.pv--; }
+    else if (P.k === 'zoom') { if (f.pt > 0) f.pt--; else if (f.pv > 0 && S.f % P.drop === 0) f.pv--; }
     else if (P.k === 'fury') { if (f.pv < 0 && f.act !== 'atk') f.pv = 0; }
+    else if (P.k === 'grudge') { if (f.pv && (--f.pt <= 0 || S.p[f.pv - 1].hp <= 0 || S.p[f.pv - 1].gone)) { f.pv = 0; f.pt = 0; } }
+    else if (P.k === 'shell') shellStep(S, f, P);       // 寄居（螺蟹）：光溜溜太久沖上來一顆海螺
     else if (P.k === 'lazy') continue;                   // 懶：回魔在 advance 照架勢算，不用計時
     else if (P.cd && f.pv > 0) {
       f.pv = Math.max(0, f.pv - (P.under && isUnder(f) ? P.under : 1));
@@ -490,13 +497,22 @@ export function pasMeter(f) {
   if (P.k === 'zoom') return { k: f.pv / P.max, on: f.pv > 0 ? 1 : 0, v: (f.pv / 10) | 0 };
   if (P.k === 'ember') { const r = emberRate(f, P); return { k: (r - 100) / (P.max - 100), on: r > 100 ? 1 : 0, v: (r / 10) | 0 }; }
   if (P.k === 'fury') return { k: f.pv < 0 ? 1 : f.pv / P.max, on: f.pv >= P.max || f.pv < 0 ? 1 : 0 };
+  if (P.k === 'grudge') return { k: f.pv ? f.pt / P.t : 0, on: f.pv ? 1 : 0 };
+  if (P.k === 'shell') return shellMeter(f, P);
   if (P.k === 'lazy') return { k: STANCES.has(f.act) ? 1 : 0, on: STANCES.has(f.act) ? 1 : 0 };
   return { k: 1 - f.pv / P.cd, on: f.pv ? 0 : 1 };
 }
 // 企鵝回魔的倍率（百分比）：滿血 100，扣越多越快，沒血時 max
 const emberRate = (f, P) => 100 + ((((P.max - 100) * Math.max(0, f.mhp - f.hp)) / f.mhp) | 0);
 // 臘腸狗跑步的速度（加 f.pv ‰）
-const runV = (f, C, v) => (C.pas && C.pas.k === 'zoom' && f.pv ? ((v * (1000 + f.pv)) / 1000) | 0 : v);
+// 鵝霸朝記仇的人跑（他在面前那邊）：加 run ‰
+const runV = (f, C, v, S) => {
+  const P = C.pas;
+  if (!P || !f.pv) return v;
+  if (P.k === 'zoom') return ((v * (1000 + f.pv)) / 1000) | 0;
+  if (P.k === 'grudge' && S && (S.p[f.pv - 1].x - f.x) * f.face > 0) return ((v * (1000 + P.run)) / 1000) | 0;
+  return v;
+};
 
 // 走（或跑）進頭暈的人就抓住
 function grabTry(S, f) {
@@ -573,7 +589,7 @@ export function advance(S, f) {
     case 'walk': f.vx = WALK(C.walkX) * dirX(H); f.vz = WALK_Z(C.walkZ) * dirZ(H); if (f.ik === 2) { f.vx >>= 1; f.vz >>= 1; } break;   // 舉著重物走一半
     case 'crouch': f.vx = (WALK(C.walkX) * dirX(H)) >> 1; f.vz = (WALK_Z(C.walkZ) * dirZ(H)) >> 1; break;   // 蹲走：走路的一半
     case 'air': airSteer(f, C); break;
-    case 'run': f.vx = runV(f, C, RUN(C.run)) * f.face; f.vz = runV(f, C, RUN(C.runZ)) * dirZ(H); break;   // 臘腸狗打中人越跑越快（被動 zoom）
+    case 'run': f.vx = runV(f, C, RUN(C.run), S) * f.face; f.vz = runV(f, C, RUN(C.runZ), S) * dirZ(H); break;   // 臘腸狗打中人越跑越快（被動 zoom）、鵝霸朝記仇的人跑得快（grudge）
     case 'brake': f.vx = (f.vx * 3) >> 2; f.vz = 0; if (f.t >= 6) toFree(f); break;
     case 'block': f.vx = 0; f.vz = 0; if (f.t >= f.stun) { setAct(f, holding(H, BD) ? 'guard' : 'stand'); if (f.act === 'guard') f.t = GUARD_MIN; } break;
     case 'pre':
@@ -608,6 +624,7 @@ export function advance(S, f) {
     case 'atk': atkStep(S, f, C); break;
   }
 
+  shellSpeed(f);                                     // 螺蟹：揹著殼慢、光溜溜快
   // 會飛的（貓頭鷹）：能動的時候浮回自己的高度；俯衝的招照 fy 一幀一幀往下、往上
   if (C.fly && !f.air) {
     const m = f.act === 'atk' ? movesOf(f)[f.mv] : null;
@@ -671,6 +688,14 @@ function atkStep(S, f, C) {
     if (!f.chg) S.ev.push({ k: 'chg', s: f.i, id: m.id });
     f.chg++; f.t--; f.vx = m.charge.v ? m.charge.v * f.face : 0; f.vz = 0;   // charge.v：集氣中往前挪（象腳踏地抬著腳往前蹬）
     if (f.chg === m.charge.max) S.ev.push({ k: 'chgmax', s: f.i, id: m.id });
+    return;
+  }
+  // 滑翔（鵝霸展翅撲）：空中到這幀還按著跳就停在這幀，慢慢往下飄、往前滑，按上下往前後；放開或滑完才往下撲
+  const G = m.glide;
+  if (G && f.air && f.t === G.at && f.chg < G.max && holding(H, BJ)) {
+    if (!f.chg) S.ev.push({ k: 'glide', s: f.i });
+    f.chg++; f.t--;
+    f.vx = G.vx * f.face; f.vz = G.zm * dirZ(H); f.vy = Math.max(f.vy, -G.fall);
     return;
   }
   // 連按加段：到 at 幀之前又按了攻，跳回 to 幀（之後才打的那幾下可以再打到）
@@ -737,6 +762,7 @@ function atkStep(S, f, C) {
       }
     }
   } else if (m.zm) f.vz = m.zm * dirZ(f.H);
+  if (m.eject || m.wear || m.side) shellMove(S, f, m);   // 螺蟹：脫殼丟出去、套新殼、橫行
   if (m.jump && f.t === m.jump[0]) { f.air = 1; f.vy = m.jump[2]; f.vx = m.jump[1] * f.face; }
   // 天外流星墜：跳到頂鎖定最近的敵人，斜斜衝下去、落地剛好在他身上（不瞬移：照落地要幾幀把左右前後的速度分好）
   if (m.drop && f.t === m.drop.at) {
@@ -746,7 +772,7 @@ function atkStep(S, f, C) {
       const d = Math.abs(e.x - f.x) + Math.abs(e.z - f.z);
       if (d < bd) { bd = d; best = e; }
     }
-    const tx = Math.max(S.lo + C.w, Math.min(S.hi - C.w, best ? best.x : f.x + f.face * 1800));
+    const tx = Math.max(S.lo + C.w, Math.min(S.hi - C.w, best ? best.x : f.x + f.face * (m.drop.miss || 1800)));
     const tz = Math.max(zFar(S), Math.min(zNear(S), best ? best.z : f.z));
     let n = 0;
     for (let y = f.y, v = m.drop.vy; y > 0; y += v, v -= GRAV) n++;
@@ -841,6 +867,16 @@ function atkStep(S, f, C) {
         crackBoom(S, q, m.proj.boom);
         f.t = Math.max(f.t, m.total - m.proj.boom.rec);
       }
+    }
+  }
+  // 鵝群過境：每 gap 幀從背後放一隻鵝，前後一條一條錯開，往前衝過全場（穿人、每人打一次、跳得過）
+  if (m.flock) {
+    const F = m.flock, j = F.ts.indexOf(f.t);
+    if (j >= 0) {
+      const x = Math.max(S.lo - 500, Math.min(S.hi + 500, f.x - f.face * F.back));
+      const z = Math.max(zFar(S), Math.min(zNear(S), f.z + F.lanes[j]));
+      S.pr.push({ o: f.i, team: f.team, x, y: F.y, z, vx: F.v * f.face, w: F.w, h: F.h, dmg: F.dmg, fall: F.fall, big: 0, life: 400, t: 0, id: S.pid++, mv: m.id, pierce: 1, hl: [], look: 'goose' });
+      S.ev.push({ k: 'flock', s: f.i, n: j, x, z });
     }
   }
   if (m.quake && m.quake.includes(f.t)) S.ev.push({ k: 'quake', s: f.i, id: f.mv, x: f.x, z: f.z, t: f.t, r: m.charge && !m.proj ? 100 + ((f.chg * 50) / m.charge.max | 0) : 100 });   // r：集氣的踩地圈多大（畫面用）

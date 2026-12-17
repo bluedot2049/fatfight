@@ -36,6 +36,12 @@ export const VOICE = {
     A1: 'paw', A2: 'paw', A3: 'paw', CD: 'belly', runA: 'belly', runS: 'belly', jA: 'paw', dashA: 'butt', gA: 'paw', toss: 'body',
     baxian: 'palm', bx2: 'paw', bx3: 'palm', zuipu: 'belly', bxJ: 'kick', xieS: 'palm', zen: 'leafcut', daogua: 'kick', chan: 'leafcut',
     sitDnA: 'butt', sitA: 'paw', sitB: 'paw', sitC: 'kick', sitJ: 'kick', lieA: 'kick', lieB: 'kick', lieJ: 'belly' } },
+  crab: { el: 'shell', size: 0.9, mv: {
+    A1: 'pincer', A2: 'pincer', A3: 'pincer', crA: 'pincer', crB: 'pincer', crD: 'pincer', CD: 'shellbash', runA: 'shellroll', runS: 'belly', jA: 'pincer', dashA: 'shellbash', gA: 'pincer', toss: 'body',
+    roll: 'shellroll', eject: 'shellshot', rise: 'clamp', shut: 'shellroll', tide: 'tidal', snip: 'pincer', side: 'pincer', dig: 'clamp' } },
+  goose: { el: 'feather', size: 0.95, mv: {
+    A1: 'beak', A2: 'flipper', A3: 'beak', crA: 'beak', crB: 'flipper', crD: 'head', CD: 'body', runA: 'beak', runS: 'belly', jA: 'beak', dashA: 'body', gA: 'beak', toss: 'body',
+    peck: 'pecks', glide: 'dive', glideS: 'dive', honk: 'honked', flap: 'wingslam', flock: 'stampede' } },
 };
 const VARS = { core: 4, hit: 3, sw: 2 };   // 變體數：打中的底四個、每招的材質三個、揮空兩個（另外放的時候音高再雜湊偏一點）
 
@@ -135,6 +141,13 @@ const PART = {
     noise(o, r, { dur: 0.06, f0: j(1250 / s), f1: 600, q: 1.1, cut0: 5000, cut1: 800, g: 0.6 });
     noise(o, r, { t: 0.03, dur: 0.12, f0: 700, f1: 1500, q: 0.6, ft: 0.1, g: 0.12 });
   },
+  pincer(o, r, h, s) {       // 螺蟹的鉗：甲殼「喀」夾下去，重的再一聲剪
+    const j = J(r);
+    noise(o, r, { dur: 0.004, f0: j(6000), mode: 'hp', g: 0.5 });
+    modal(o, r, { f: j(1700 / s), mat: 'beak', hard: 0.9, damp: 1.4, g: 0.5 });
+    if (h >= 1) modal(o, r, { t: 0.035, f: j(1500 / s), mat: 'beak', hard: 0.85, damp: 1.6, g: 0.35 });
+    noise(o, r, { dur: 0.03, f0: j(2000 / s), f1: 900, q: 1, cut0: 6000, cut1: 900, g: 0.4 });
+  },
   beak(o, r, h, s) {         // 嘴啄：硬的「篤」
     const j = J(r);
     noise(o, r, { dur: 0.004, f0: j(5600), mode: 'hp', g: 0.5 });
@@ -180,6 +193,14 @@ const ELH = {
     noise(o, r, { t: 0.003, dur: 0.06 + h * 0.03, f0: 4200, f1: 2600, q: 0.9, flut: { hz: 55, d: 0.5 }, g: 0.18 + h * 0.05 });
     if (h >= 1) modal(o, r, { t: 0.006, f: 620 * (0.95 + r() * 0.1), mat: 'wood', hard: 0.6, damp: 2.2, g: 0.1 + h * 0.04 });
   },
+  shell(o, r, h) {           // 螺蟹（潮）：空心的殼「叩」、重的帶一點水
+    modal(o, r, { t: 0.004, f: 560 * (0.92 + r() * 0.16), mat: 'wood', hard: 0.7, damp: 1.6, g: 0.12 + h * 0.05 });
+    if (h >= 1) ELH.water(o, r, h - 1);
+  },
+  feather(o, r, h) {         // 鵝霸（羽）：翅膀拍一下「噗」、重的帶幾根羽毛沙沙
+    noise(o, r, { t: 0.004, dur: 0.05 + h * 0.02, f0: 900, f1: 500, mode: 'lp', g: 0.22 + h * 0.06 });
+    if (h >= 1) noise(o, r, { t: 0.01, dur: 0.08, f0: 3400, f1: 2200, q: 0.8, flut: { hz: 40, d: 0.5 }, g: 0.1 + h * 0.04 });
+  },
   nuke(o, r, h) {            // 劉猩（核）：厚重拳風＋蓋格計數器的劈啪（越大招越密）
     tone(o, r, { dur: 0.12 + h * 0.05, f0: 95, f1: 42, tau: 0.04, g: 0.32 });
     if (h >= 1) grains(o, r, { t: 0.01, dur: 0.1 + h * 0.06, n: 6 + h * 6, f: 3400, q: 2.2, glen: 0.0015, g: 0.22 + h * 0.06 });
@@ -217,6 +238,16 @@ const SP = {
   palm(o, r, h) { PART.paw(o, r, 2, 1.25); tone(o, r, { dur: 0.22, f0: 120, f1: 44, tau: 0.06, g: 0.5 }); ELH.leaf(o, r, 2); },
   nukefist(o, r, h) { PART.paw(o, r, 2, 1.32); ELH.nuke(o, r, 2); tone(o, r, { dur: 0.2, f0: 110, f1: 36, tau: 0.05, g: 0.55 }); },
   meteor(o, r, h) { SP.quake(o, r, h); ELH.nuke(o, r, 2); grains(o, r, { t: 0.006, dur: 0.18, n: 16, f: 1600, q: 1.7, glen: 0.004, g: 0.32 }); },
+  shellroll(o, r, h) { PART.body(o, r, 2, 0.9); modal(o, r, { t: 0.005, f: 420 * (0.9 + r() * 0.2), mat: 'wood', hard: 0.75, damp: 1.3, g: 0.4 }); grains(o, r, { t: 0.01, dur: 0.1, n: 10, f: 1500, q: 1.4, glen: 0.004, g: 0.2 }); },   // 殼滾過去撞上：空心的大叩＋沙
+  shellbash(o, r, h) { PART.head(o, r, 2, 0.9); ELH.shell(o, r, 2); },                                                                             // 殼砸、回身撞
+  shellshot(o, r, h) { modal(o, r, { f: 380 * (0.9 + r() * 0.2), mat: 'stone', hard: 0.8, g: 0.55 }); ELH.shell(o, r, 2); ELH.water(o, r, 1); },   // 海螺砸中
+  clamp(o, r, h) { PART.pincer(o, r, 2, 0.8); tone(o, r, { dur: 0.16, f0: 130, f1: 50, tau: 0.05, g: 0.4 }); },                                   // 鉗昇、挖殼：大鉗夾住往上
+  tidal(o, r, h) { SP.tsunami(o, r, h); ELH.shell(o, r, 2); },                                                                                   // 萬螺潮湧：浪＋海螺砸下來
+  pecks(o, r, h) { PART.beak(o, r, 1, 0.95); noise(o, r, { dur: 0.006, f0: 5600, mode: 'hp', g: 0.4 }); },                                   // 鵝霸連啄：一下一下硬的篤
+  dive(o, r, h) { PART.beak(o, r, 2, 0.95); PART.body(o, r, 1, 0.95); ELH.feather(o, r, 2); },                                             // 展翅撲下來
+  honked(o, r, h) { tone(o, r, { dur: 0.1, f0: 420, f1: 330, tau: 0.06, wave: 'saw', drive: 1.6, g: 0.16 }); ELH.feather(o, r, 1); },     // 被嚇到：嘎一聲＋翅膀拍
+  wingslam(o, r, h) { PART.flipper(o, r, 2, 1.1); ELH.feather(o, r, 2); tone(o, r, { dur: 0.16, f0: 110, f1: 44, tau: 0.05, g: 0.45 }); },   // 翅膀往下拍到地上
+  stampede(o, r, h) { PART.body(o, r, 2, 0.9); ELH.feather(o, r, 2); grains(o, r, { t: 0.01, dur: 0.12, n: 6, f: 1200, q: 1.4, glen: 0.005, g: 0.2 }); },   // 鵝群踩過去
   ray(o, r, h) {             // 劉猩核汙吐息打中：滋滋的燒灼＋計數器狂跳＋一點低的悶
     noise(o, r, { dur: 0.12, f0: 2400, f1: 900, q: 0.8, a: 0.004, g: 0.24 });
     grains(o, r, { t: 0.004, dur: 0.14, n: 14, f: 3200, q: 2, glen: 0.0015, g: 0.3 });
@@ -230,7 +261,7 @@ const SWING = {
   fin: [380, 1300, 0.9, 0.3, 0.5, 0.12], flipper: [520, 1700, 1, 0.35, 0.4, 0.1], tail: [240, 950, 0.8, 0.3, 0.6, 0.18], tailDry: [600, 2000, 0.9, 0.3, 0.5, 0.12],
   claw: [1100, 3600, 1.5, 0.6, 0.3, 0.07], dig: [700, 2400, 1, 0.4, 0.6, 0.12], tooth: [900, 2600, 1.2, 0.5, 0.3, 0.07], bite: [800, 2200, 1.1, 0.4, 0.3, 0.06],
   head: [300, 1000, 0.9, 0.2, 0.4, 0.1], body: [160, 600, 0.8, 0.15, 0.5, 0.16], belly: [140, 520, 0.8, 0.15, 0.5, 0.18], butt: [150, 540, 0.8, 0.15, 0.5, 0.16],
-  kick: [500, 1700, 1.1, 0.35, 0.35, 0.09], trunk: [300, 2400, 1, 0.5, 0.4, 0.13], beak: [1300, 3800, 1.4, 0.6, 0.25, 0.06], paw: [330, 1100, 0.9, 0.25, 0.5, 0.12],
+  kick: [500, 1700, 1.1, 0.35, 0.35, 0.09], pincer: [1000, 3000, 1.3, 0.55, 0.3, 0.07], trunk: [300, 2400, 1, 0.5, 0.4, 0.13], beak: [1300, 3800, 1.4, 0.6, 0.25, 0.06], paw: [330, 1100, 0.9, 0.25, 0.5, 0.12],
 };
 function swing(o, r, part, el, crest, h, s, air) {
   const j = J(r), W = SWING[part] || SWING.paw, big = 1 + h * 0.35;
@@ -257,6 +288,10 @@ function swing(o, r, part, el, crest, h, s, air) {
     if (h >= 2) modal(o, r, { t: e, f: 3100, mat: 'steel', hard: 0.9, damp: 2.5, g: 0.04 });
   } else if (el === 'leaf') {                           // 袖子帶起一陣竹葉沙沙
     noise(o, r, { t: e * 0.5, dur: e * 0.5 + 0.1, f0: 3800, q: 0.9, a: e * 0.5, pow: 2, flut: { hz: 48, d: 0.55 }, g: 0.1 + h * 0.04 });
+  } else if (el === 'shell') {                          // 揹著殼甩一下：殼裡的風「嗚」
+    noise(o, r, { t: e * 0.3, dur: e * 0.7 + 0.1, f0: 520, q: 3, a: e * 0.6, pow: 2, g: 0.1 + h * 0.04 });
+  } else if (el === 'feather') {                        // 翅膀帶起的一陣風、羽毛沙沙
+    noise(o, r, { t: e * 0.3, dur: e * 0.7 + 0.08, f0: 700, f1: 1300, q: 0.7, a: e * 0.6, pow: 2, flut: { hz: 16, d: 0.5 }, g: 0.12 + h * 0.04 });
   } else if (el === 'nuke') {                           // 重臂帶起的低風壓，必殺多幾顆計數器的劈啪
     noise(o, r, { t: 0, dur: e + 0.14, f0: 240, mode: 'lp', a: e * 0.85, pow: 2, g: 0.24 + h * 0.08 });
     if (h >= 1) grains(o, r, { t: e, dur: 0.06, n: 4, f: 3400, q: 2.2, glen: 0.0015, g: 0.12 });

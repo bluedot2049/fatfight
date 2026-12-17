@@ -7,7 +7,9 @@ import * as THREE from 'three';
 import { kit, joint, INK, fuse, merge, repaint } from './kit.js';
 import { tagInk } from './inkline.js';
 import { FOREST } from './models-forest.js';
-import { MOON } from './models-moon.js';       // 第四關月球工廠的三隻（另一支檔）   // 第三關黑森林的六隻（另一支檔）
+import { MOON } from './models-moon.js';
+import { BOSS } from './models-boss.js';       // 單挑頭目（機器人）
+import { itemMesh } from './items.js';       // 第四關月球工廠的三隻（另一支檔）   // 第三關黑森林的六隻（另一支檔）
 
 function rig() {
   const root = new THREE.Group();
@@ -612,6 +614,54 @@ export function buildPanda() {
   }
   return { root, turn, J: { body, upper, head, aN, aF, tail, lN, lF }, tongue: null, sprig, h: 1.4 };
 }
+// 鵝霸（公園惡霸大白鵝）：橫躺的胖身體、屁股翹起一撮尾羽、橘色短腿和蹼；胸口挺著，脖子從胸口往上長（neck 關節，nlen 那層拉長），
+// 頭大、大橘嘴（使用者 2026-12-17：嘴根的瘤不要），豆豆眼上壓一條斜眉，面無表情。翅膀是 aN aF：收在身體兩側，張開＝往後往上翻（model.wing）。
+// 連啄的時候 poses 的 nk 把脖子往前放倒、拉長（applyPose 照 model.neck 算）；jw 張嘴（下嘴喙那節）
+export function buildGoose() {
+  const { root, turn, body } = rig();
+  const W = '#f6f2e6', WING = '#e6e0d0', WING2 = '#ddd6c4', TIP = '#cdc5b3', BEAK = '#f08a24', FOOT = '#f29a3a';
+  const k = kit(body);
+  k.ball(0.38, W, 0, 0.42, -0.08, { sx: 0.95, sy: 0.82, sz: 1.22 });                // 胖身體（橫的）
+  const lN = joint(body, -0.13, 0.18, 0.02), lF = joint(body, 0.13, 0.18, 0.02);
+  for (const l of [lN, lF]) {
+    const q = kit(l);
+    q.caps(0.04, 0.1, FOOT, 0, -0.07, 0);
+    q.ball(0.09, FOOT, 0, -0.16, 0.06, { sx: 1.2, sy: 0.22, sz: 1.3 });              // 蹼
+  }
+  const tail = joint(body, 0, 0.55, -0.52);
+  const tq = kit(tail);
+  tq.ball(0.1, W, 0, 0.02, -0.03, { sx: 1.05, sy: 0.6, sz: 1.2, rx: -0.6 });          // 尾巴根
+  for (const s of [-1, 0, 1]) tq.ball(0.055, W, s * 0.055, 0.08 - Math.abs(s) * 0.015, -0.1, { sx: 0.75, sy: 2.1, sz: 0.55, rx: -0.93, rz: -s * 0.45 });   // 翹起來的三片尾羽（往後上，左右散開）
+  const upper = joint(body, 0, 0.55, 0.14);
+  kit(upper).ball(0.29, W, 0, 0.04, 0.06, { sx: 0.92, sy: 1.0, sz: 1.0 });          // 挺起來的胸口
+  const neck = joint(upper, 0, 0.22, 0.14);
+  neck.rotation.x = -0.12;                                                          // 平常脖子往後挺一點（胸挺著）
+  const nlen = joint(neck, 0, 0, 0);                                                // 拉長這層
+  const nq = kit(nlen);
+  nq.caps(0.078, 0.32, W, 0, 0.17, 0);                                              // 脖子：上細（頂端收在頭裡，不從頭頂後面穿出來）
+  nq.ball(0.112, W, 0, 0.04, 0.0, { sy: 1.5, sz: 1.08 });                           // 脖子根粗一點，接進胸口
+  const head = joint(neck, 0, 0.42, 0);
+  head.scale.setScalar(1.2);                                                       // 頭大一點（使用者 2026-12-17：頭更大、嘴更大）
+  const h = kit(head);
+  h.ball(0.135, W, 0, 0.02, 0.02, { sx: 0.9, sy: 0.95, sz: 1.2 });
+  h.cone(0.078, 0.29, BEAK, 0, -0.005, 0.27, { rx: Math.PI / 2 + 0.12, sx: 0.85, sy: 0.7 });   // 上嘴喙
+  const jaw = joint(head, 0, -0.04, 0.15);
+  kit(jaw).cone(0.055, 0.23, BEAK, 0, -0.012, 0.11, { rx: Math.PI / 2 + 0.2, sx: 0.8, sy: 0.55 });   // 下嘴喙（張嘴用）
+  for (const s of [-1, 1]) {
+    h.ball(0.02, INK, s * 0.085, 0.05, 0.1, { line: false });                       // 豆豆眼
+    h.box(0.075, 0.014, 0.014, INK, s * 0.085, 0.085, 0.1, { line: false, rz: s * 0.35, ry: s * -0.5 });   // 斜眉：往中間壓（兇）
+  }
+  const aN = joint(upper, -0.26, 0.1, -0.06), aF = joint(upper, 0.26, 0.1, -0.06);
+  for (const [a, s] of [[aN, -1], [aF, 1]]) {
+    const q = kit(a);
+    // 收著的翅膀貼在身體側面（往外 0.07，不插進身體）：上面一大片覆羽、下緣一排飛羽深一點、最後長長的灰翅尖往後翹過尾巴
+    q.ball(0.15, WING, s * 0.07, -0.1, -0.14, { sx: 0.28, sy: 1.0, sz: 1.75, rx: -0.35, rz: -s * 0.2 });
+    q.ball(0.11, WING2, s * 0.075, -0.2, -0.3, { sx: 0.25, sy: 0.75, sz: 1.9, rx: -0.2, rz: -s * 0.15 });
+    q.ball(0.075, TIP, s * 0.06, -0.12, -0.5, { sx: 0.28, sy: 0.7, sz: 2.2, rx: 0.25 });
+  }
+  return { root, turn, J: { body, upper, head, aN, aF, tail, lN, lF }, tongue: null, neck: { j: neck, len: nlen, head, jaw, rx0: -0.12, y0: 0.42 }, wing: 1.25, grip: jaw, gripRot: [Math.PI / 2 + 0.2, 0, 0], h: 1.25 };
+}
+
 // 一片竹葉（在 g 裡，葉柄在原點、往 +y 長）：細長、最寬在下面三分之一、尖端拉很長；葉面朝前（z 是薄的，鏡頭看得到整片），中間一條葉脈。
 // rx 往後倒（負的朝 -z）、rz 往外張（負的朝 +x）
 function bambooLeaf(g, len, wid, c, rx, rz) {
@@ -631,6 +681,65 @@ export function sprigAt(sprig, face) {
   sprig.scale.x = s;                                                                // 葉子往外張那邊跟著換
 }
 
+// 螺蟹（寄居蟹）：橘紅色的前半身從殼口探出來，一大一小兩隻鉗子（大的是遠手，朝對手）、眼睛長在兩根柄上、四隻細腳。
+// 背後的殼照 sim 的 f.sh 換（shellShow）：每一種都先做好藏著，換殼不用現做。殼的長相跟地上的東西同一個（view/items.js），這裡只管怎麼揹
+const CRAB_FIT = {   // 揹著的擺法：s 放大、rx 往後仰、ry 轉、y z 位置（身體座標，-z 是背後）
+  conch: { s: 1.6, rx: 0.85, ry: -Math.PI / 2, y: 0.3, z: -0.62 },
+  crate: { s: 1.12, rx: 0.2, ry: 0.3, y: 0.0, z: -0.42 }, chest: { s: 1.15, rx: 0.2, ry: 0.3, y: 0.02, z: -0.4 },
+  rubble: { s: 1.35, rx: 0.2, ry: 0.2, y: 0.0, z: -0.4 }, boulder: { s: 1.4, rx: 0.15, ry: 0, y: -0.02, z: -0.42 },
+  erock: { s: 0.95, rx: 0.15, ry: 0.4, y: -0.05, z: -0.45 }, cannon: { s: 2.4, rx: 0, ry: 0, y: 0.0, z: -0.42 },
+  keg: { s: 1.3, rx: 0.35, ry: 0, y: 0.0, z: -0.38 },
+};
+export function buildCrab() {
+  const { root, turn, body } = rig();
+  const C = '#ff8f5e', D = '#e2643c';
+  kit(body).ball(0.3, C, 0, 0.36, -0.02, { sx: 1.1, sy: 0.9 });                     // 腹（大半縮在殼口裡）
+  const lN = joint(body, -0.2, 0.2, 0.08), lF = joint(body, 0.2, 0.2, 0.08);
+  for (const l of [lN, lF]) kit(l).ball(0.11, D, 0, -0.1, 0.04, { sx: 0.9, sy: 0.8, sz: 1.3 });   // 腳：一邊一顆，跟別隻一樣
+  const tail = joint(body, 0, 0.3, -0.3);
+  const upper = joint(body, 0, 0.58, 0.06);
+  kit(upper).ball(0.3, C, 0, 0.06, 0.04, { sx: 1.08, sy: 0.88, sz: 0.95 });         // 頭胸
+  const head = joint(upper, 0, 0.24, 0.16);
+  const h = kit(head);
+  for (const s of [-1, 1]) {
+    h.caps(0.035, 0.12, D, s * 0.09, 0.06, 0, { rz: -s * 0.2 });                   // 眼柄
+    h.ball(0.09, '#fffaf0', s * 0.11, 0.18, 0.02);                                 // 大眼睛
+    h.ball(0.045, INK, s * 0.115, 0.18, 0.095, { line: false });
+  }
+  const aN = joint(upper, -0.3, 0.02, 0.12), aF = joint(upper, 0.3, 0.02, 0.14);
+  kit(aN).ball(0.1, C, -0.02, -0.26, 0.04, { sx: 0.9, sy: 1.25, sz: 0.9 });       // 近手小鉗
+  const q = kit(aF);                                                                // 遠手大鉗：比頭還大的鉗身＋張開的兩片鉗口（上片大、下片小）
+  q.ball(0.07, C, 0.02, -0.12, 0.03);
+  q.ball(0.23, C, 0.04, -0.36, 0.05, { sx: 0.9, sy: 1.15, sz: 0.85 });
+  q.cone(0.13, 0.36, '#c4442a', 0.04, -0.66, 0.2, { rx: Math.PI - 0.55, sx: 0.7 });       // 鉗口上下張開（舉起來朝對手時，從鏡頭看得到一上一下）
+  q.cone(0.1, 0.27, '#c4442a', 0.04, -0.62, -0.1, { rx: Math.PI + 0.5, sx: 0.7 });
+  // 殼：每一種一個 group 掛在身體後面，照 f.sh 只開一個
+  const shells = {}, baked = [];
+  for (const [id, F] of Object.entries(CRAB_FIT)) {
+    const g = new THREE.Group();
+    g.position.set(0, F.y, F.z); g.rotation.x = F.rx; g.scale.setScalar(F.s);
+    const inner = itemMesh(id);
+    inner.rotation.y = F.ry;
+    g.add(inner); baked.push(inner);
+    g.visible = id === 'conch';
+    body.add(g);
+    shells[id] = g;
+  }
+  return { root, turn, J: { body, upper, head, aN, aF, tail, lN, lF }, tongue: null, shells, baked, sh: 'conch', h: 1.3 };   // baked：殼已經合併過了，整隻合併時不要再當零件重合（顏色會被洗成白的）
+}
+// 縮進殼裡：k 0 探出來 → 1 縮到底（前半身、鉗子、腳一起縮小）
+export function crabTuck(model, k) {
+  const s = 1 - 0.55 * k;
+  model.J.upper.scale.setScalar(s);
+  model.J.lN.scale.setScalar(s); model.J.lF.scale.setScalar(s);
+}
+// 揹著的殼換成 sh（'' 光溜溜）
+export function shellShow(model, sh) {
+  if (!model.shells || model.sh === sh) return;
+  model.sh = sh;
+  for (const [id, g] of Object.entries(model.shells)) g.visible = id === sh;
+}
+
 // 第二套色（同角色對打時第二隻穿）：主色換掉、眼睛嘴巴描邊不動。明暗跟本來的差一截，遠遠看也分得出來；沒寫的角色不換
 export const ALT = {
   manatee: { '#8fa8b2': '#a88e84', '#aac0c8': '#c8b0a4' },                                   // 灰藍 → 粉褐
@@ -640,7 +749,9 @@ export const ALT = {
   dog: { '#f6c93c': '#b8673a', '#d9a62a': '#8e4826', '#e6b232': '#a3552e' },                 // 黃 → 紅棕（真的臘腸狗那種）
   bear: { '#f3f1ec': '#c49a72' },                                                            // 白 → 蜂蜜棕（棕熊）
   gorilla: { '#45414e': '#dedad0', '#9aa1ad': '#f5f2eb', '#7d695e': '#9b7b6a' },             // 炭黑銀背 → 白毛雪猿
-  panda: { '#f1eee6': '#ecdcc4', '#3a3840': '#74503a' },                                  // 黑白 → 秦嶺棕熊貓
+  panda: { '#f1eee6': '#ecdcc4', '#3a3840': '#74503a' },
+  crab: { '#ff8f5e': '#7a9ee0', '#e2643c': '#4f72c0', '#c4442a': '#2f4f9a' },   // 橘紅 → 藍（殼不換）                                  // 黑白 → 秦嶺棕熊貓
+  goose: { '#f6f2e6': '#8f8a80', '#e6e0d0': '#6e695f', '#ddd6c4': '#5e5a52', '#cdc5b3': '#4e4a44', '#f08a24': '#2e2a26' },   // 白鵝 → 灰雁（黑嘴）
 };
 export function recolor(root, ch) {
   const map = ALT[ch];
@@ -649,7 +760,7 @@ export function recolor(root, ch) {
   repaint(root, (h) => to[h], 'alt:' + ch);
 }
 
-const MAKE = { manatee: buildManatee, marmot: buildMarmot, elephant: buildElephant, penguin: buildPenguin, dog: buildDog, bear: buildBear, gorilla: buildGorilla, panda: buildPanda, sealion: buildSealion, hammer: buildHammer, squid: buildSquid, frog: buildFrog, mushroom: buildMushroom, moss: buildMoss, dwarf: buildDwarf, ...FOREST, ...MOON };
+const MAKE = { manatee: buildManatee, marmot: buildMarmot, elephant: buildElephant, penguin: buildPenguin, dog: buildDog, bear: buildBear, gorilla: buildGorilla, panda: buildPanda, crab: buildCrab, goose: buildGoose, sealion: buildSealion, hammer: buildHammer, squid: buildSquid, frog: buildFrog, mushroom: buildMushroom, moss: buildMoss, dwarf: buildDwarf, ...FOREST, ...MOON, ...BOSS };
 // 香蕉皮（劉猩的陷阱）：三片張開的蕉皮＋頂端褐色蒂頭，輻射過的黃綠色
 export function bananaMesh() {
   const g = new THREE.Group(), Y = '#e4e83a', IN = '#d6ff7a', STEM = '#4a3a1e';   // 有點變異的黃綠、裡面透毒綠的光

@@ -26,6 +26,8 @@ import { newQuest } from './sim/quest.js';
 import { KIND } from './sim/route.js';
 import { cardList } from './sim/card.js';
 import { ORDER, QUESTS } from './sim/quests/index.js';
+import { BOSS_ORDER } from './sim/quests/bosses.js';
+import { bossScreen, bossClear } from './ui/bosssel.js';
 import { LV_MAX } from './sim/ai.js';
 import { CHARS } from './sim/chars/index.js';
 import { LEFT, RIGHT, BD, BJ, BS } from './sim/const.js';
@@ -234,7 +236,7 @@ function toTitle() {
   const mode = (label, on) => ({ label, on: () => { titleAt = label; on(); } });
   const groups = [
     { head: '一個人', cls: 'play', items: [
-      ...(QUEST_ON ? [mode('闖關', () => toSelect('quest'))] : []),
+      ...(QUEST_ON ? [mode('闖關', () => toSelect('quest')), mode('頭目', () => toSelect('boss'))] : []),
       mode('對電腦', () => { G.cpuLv = 1; toSelect('cpu'); }),
       mode('練習', () => toSelect('train')),
     ] },
@@ -289,6 +291,7 @@ function toSelect(kind, onlineSide = 0) {
       G.cols = cols;
       if (kind === 'online') { if (G.side === 0) startOnline(c0, c1); }
       else if (kind === 'quest') startQuest(c0);
+      else if (kind === 'boss') toBoss(c0);
       else startFight(c0, c1);
     },
   });
@@ -331,6 +334,15 @@ function needLoad(id, then) {
 }
 
 // 闖關：一個人（之後兩人合作），從第一關開始；carry：過關後打下一關，帶著上一關的分數（命每關補滿）
+// 選頭目（ui/bosssel.js）：選完角色才來；挑了就開打，返回回選角
+function toBoss(c0, sel = G.bossSel | 0) {
+  G.kind = 'boss'; G.mode = 'select';
+  cards3d?.stop();
+  const scr = bossScreen({ ch: c0, sel, done: (id, i) => { G.bossSel = i; startQuest(c0, id); }, back: () => toSelect('boss') });
+  scr.refresh = () => menu.render();
+  menu.show(scr);
+}
+
 function startQuest(c0, id = ORDER[0], carry = null) {
   if (needLoad(id, () => startQuest(c0, id, carry))) return;
   menu.hide(); closeOverlay(); cards3d?.stop();
@@ -364,7 +376,9 @@ function pauseMenu() {
   if (G.kind !== 'quest') items.push({ label: '道具', value: () => (itemsOn ? '會掉' : '不掉'), on: () => setItemsOn(!itemsOn), cycle: () => setItemsOn(!itemsOn) });
   items.push({ label: '判定框', value: () => (view.debug ? '顯示' : '不顯示'), on: () => { view.debug = !view.debug; }, cycle: () => { view.debug = !view.debug; } });
   if (G.kind === 'quest') items.push({ label: '從頭再打', on: () => startQuest(G.chars[0], G.quest) });
-  items.push(soundItem(), { label: '換角色', on: () => toSelect(G.kind) }, { label: '回標題', on: toTitle });
+  const duel = G.kind === 'quest' && QUESTS[G.quest]?.duel;
+  if (duel) items.push({ label: '換頭目', on: () => toBoss(G.chars[0]) });
+  items.push(soundItem(), { label: '換角色', on: () => toSelect(duel ? 'boss' : G.kind) }, { label: '回標題', on: toTitle });
   if (CAB) items.push({ label: '離開機台', on: cabExit });
   menu.show({ title: '暫停', items, back: resume });
 }
@@ -381,7 +395,7 @@ function cardsLine(S, k, tag = '') {
 function showResult() {
   if (G.kind === 'online') {
     const Q = !!G.S.quest, won = Q && G.S.winner === 0;
-    const next = won ? ORDER[ORDER.indexOf(G.S.quest) + 1] : null;
+    const next = won && !QUESTS[G.S.quest].duel ? ORDER[ORDER.indexOf(G.S.quest) + 1] : null;
     const vote = (v, label) => ({ label, on: () => castVote(v) });
     const items = Q
       ? [...(next ? [vote('next', '下一關')] : []), vote('again', '再打一次')]
@@ -397,6 +411,16 @@ function showResult() {
   if (G.kind === 'quest') {
     const k = G.side;                                  // 線上闖關朋友斷線、電腦接手之後，自己可能是 2P
     const won = G.S.winner === 0, sc = G.S.score[k].toLocaleString('en-US');
+    if (QUESTS[G.quest].duel) {                        // 單挑頭目（quests/bosses.js）：打多久、掉幾條命、評價
+      const secs = (G.S.f / 60) | 0, g = 'SABC'[G.S.grade?.[k]?.[0]] || '－';
+      if (won) bossClear(G.quest);
+      menu.show({
+        title: won ? '擊破' : '結束', sub: `${CHARS[G.S.p[G.S.boss].ch].name}　${(secs / 60) | 0} 分 ${String(secs % 60).padStart(2, '0')} 秒　掉 ${G.S.dead[k]} 條命${G.S.conts ? `　接關 ${G.S.conts} 次` : ''}<br>評價 ${g}　分數 ${sc}`, cls: 'result',
+        items: [{ label: '再打一次', on: () => startQuest(G.chars[0], G.quest) }, { label: '換頭目', on: () => toBoss(G.chars[0]) }, { label: '換角色', on: () => toSelect('boss') }, { label: '回標題', on: toTitle }],
+        back: () => {}, tapBack: toTitle,
+      });
+      return;
+    }
     const next = won ? ORDER[ORDER.indexOf(G.quest) + 1] : null;
     const carry = { score: [G.S.score[k]], cards: [ckOf(G.S, k)], streak: [G.S.streak?.[k] | 0] };   // 帶分數、強化卡、連勝；命每關補滿（quest.js newQuest）
     // 難度的尺（docs/方向.md「闖關難度的尺」）：這一關掉了幾條命、每一段被打掉幾條血。跟 tools/quest-balance.mjs 的表同一個單位，對一下就知道自己大約是代打幾級
@@ -733,7 +757,7 @@ function knock(peer) {
 
 // 房間：連上以後兩個人都在這裡，房主選對戰或闖關（左右換從哪一關開始），選了兩邊一起進選角。打完可以回來
 const STAGE_NO = ['一', '二', '三', '四', '五', '六'];
-const stageName = (id) => `第${STAGE_NO[QUESTS[id].no - 1] || QUESTS[id].no}關 ${QUESTS[id].name}`;
+const stageName = (id) => (QUESTS[id].duel ? `頭目 ${CHARS[QUESTS[id].boss.waves[0][0].ch].name}` : `第${STAGE_NO[QUESTS[id].no - 1] || QUESTS[id].no}關 ${QUESTS[id].name}`);   // 單挑頭目寫頭目的名字
 function toRoom(send) {
   if (!G.net) { toTitle(); return; }
   if (send) G.net.ctl({ t: 'toroom' });
@@ -741,7 +765,8 @@ function toRoom(send) {
   G.mode = 'room'; G.kind = 'online'; G.vote = G.otherVote = null;
   const host = G.side === 0;
   const cycle = (d) => {
-    G.room.stage = ORDER[(ORDER.indexOf(G.room.stage) + d + ORDER.length) % ORDER.length];
+    const all = [...ORDER, ...BOSS_ORDER];             // 四關之後接單挑頭目（quests/bosses.js），兩個人一起打
+    G.room.stage = all[(all.indexOf(G.room.stage) + d + all.length) % all.length];
     G.net?.ctl({ t: 'stage', stage: G.room.stage });
   };
   const pick = (mode) => { G.room.mode = mode; G.net.ctl({ t: 'room', mode, stage: G.room.stage }); toSelect('online', G.side); };
@@ -906,7 +931,7 @@ const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) 
 let booted = null;
 try { booted = await boot(); } catch (e) { console.error(e); document.getElementById('load').hidden = true; }
 
-if (qs.has('debug')) window.__g = { G, view, hud, keys, menu, touch, step, newMatch, CHARS, music, play, toRoom, toSelect, startFight, startQuest };
+if (qs.has('debug')) window.__g = { G, view, hud, keys, menu, touch, step, newMatch, CHARS, music, play, toRoom, toSelect, startFight, startQuest, toBoss };
 // ?fight=manatee,marmot 直接進本機對戰（截圖、測試用）；&train 練習；&cpu=3 對電腦（幾級）；?quest=marmot 直接闖關、&stage=tunnel 從哪一關開始
 if (qs.has('quest')) startQuest(CHARS[qs.get('quest')] && !CHARS[qs.get('quest')].npc ? qs.get('quest') : 'marmot', QUESTS[qs.get('stage')] ? qs.get('stage') : ORDER[0]);
 else if (qs.has('fight')) {

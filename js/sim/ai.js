@@ -8,6 +8,7 @@ import { moveOf } from './fighter.js';
 import { kit } from './card.js';
 import { ITEMS, ITEM_MOVES } from './items.js';
 import { TRAPS } from './traps.js';
+import { bossBits } from './bossai.js';
 
 // 難度（0 最弱）：闖關一關一關往上、對電腦連勝往上。機率都是 /256
 //   react 對方出招後幾幀才看到；think 幾幀重新想一次要幹嘛；guard 看到了去擋；dodge 看到了翻滾或往旁邊閃；
@@ -44,7 +45,7 @@ const PACK_LEN = 150, PACK_GAP = 30, PACK_SHOT = 3;
 const lvOf = (A) => (A.mob ? MOB[Math.min(A.lv, MOB.length - 1)] : LV[A.lv]);
 
 export function newAI(lv, seed, mob = 0) {
-  return { lv: Math.max(0, Math.min(LV_MAX, lv | 0)), mob: mob ? 1 : 0, r: (seed >>> 0) || 1, q: [], plan: 'walk', pt: 0, tgt: -1, seen: -1, seenP: -1, seenJ: -1, gt: 0, chain: 0, cx: -1, gc: 0, last: 0, eng: 0, seenF: -1, fg: 0, iw: 0,
+  return { lv: Math.max(0, Math.min(LV_MAX, lv | 0)), mob: mob ? 1 : 0, r: (seed >>> 0) || 1, q: [], plan: 'walk', pt: 0, tgt: -1, seen: -1, seenP: -1, seenJ: -1, seenN: -1, gt: 0, chain: 0, cx: -1, gc: 0, last: 0, eng: 0, seenF: -1, fg: 0, iw: 0,
     tok: 0, rest: 0, wk: 0, wkS: -1, pd: 0, bj: -1, bjAt: -1, ig: 0, ib: 0, sx: 1, sxT: -1, fz: 0, esc: 0,
     pm: [0, 0, 0, 0, 0, 0], ak: 0, akF: -999, hu: 0, ed: 0, edT: 0, stT: 0, stR: -1, stG: 0, br: 0, brF: -1, stIn: '', stay: 0 };   // pm 被罰過什麼（PN_*）、ak 剛做了哪件事、akF 第幾幀、hu 這次挨打記過了、ed 站在對方手邊上要怎麼辦、edT 想到第幾幀   // tok 攻擊權到第幾幀、rest 退開到第幾幀、wk 躺著要怎麼起來、pd 被格檔過（多用撞飛）、bj 爆氣看過哪一招、ig 正走去撿東西、ib 放棄撿東西到第幾幀、sx 對方在哪一邊（左右差很小時沿用）
 }
@@ -64,6 +65,7 @@ function reachOf(m) {
   let d = 0;
   if (m.vx) for (let t = 0; t <= end; t++) d += sched(m.vx, t);
   if (m.jump) d += m.jump[1] * Math.max(0, end - m.jump[0]);
+  if (m.glide) d += (m.glide.vx * m.glide.max) >> 1;        // 展翅撲：按住跳能飄過去（decide 裡照距離按住、放開），算一半
   let far = 0, zr = 0;
   for (const h of m.hits) { far = Math.max(far, h.box[2], m.sweep ? m.sweep.to : 0); zr = Math.max(zr, h.zr || Z_REACH); }
   if (m.proj) { far = Math.max(far, projFar(m.proj)); zr = Math.max(zr, Z_REACH); }
@@ -92,7 +94,7 @@ const REACH = {};
 // 角色的必殺分成三種：far 飛行道具、air 對空（起手無敵＋往上跳）、rush 衝過去的；超必殺另外一欄
 export const KIT = {};
 function kitOf(C) {
-  const kind = (s) => (s.m.catch ? 'cnt' : s.m.inv && s.d === 'u' ? 'air' : s.m.proj ? 'far' : s.m.hurl ? 'hurl' : 'rush');   // 對空：上＋起手打不到（往上跳的、企鵝原地踩火的、爛熊噴大火球的）
+  const kind = (s) => (s.m.catch ? 'cnt' : s.m.inv && s.d === 'u' ? 'air' : s.m.proj ? 'far' : s.m.hurl || s.m.eject ? 'hurl' : 'rush');   // 螺蟹脫殼砲算丟東西   // 對空：上＋起手打不到（往上跳的、企鵝原地踩火的、爛熊噴大火球的）
   return {
     far: C.specials.filter((s) => kind(s) === 'far'),
     air: C.specials.filter((s) => kind(s) === 'air'),
@@ -102,7 +104,8 @@ function kitOf(C) {
     hurl: C.specials.filter((s) => kind(s) === 'hurl'),             // 拔東西丟（鼻象拔石頭）：中距離、前後對齊了丟
     heal: C.specials.filter((s) => s.m.spawn),                       // 放吃的（臘腸狗埋骨頭）：血少、離得遠的時候放，之後撿起來吃（itemAI）
     cnt: C.specials.filter((s) => kind(s) === 'cnt'),               // 當身（竹僧化勁）：看到拳腳快打到了才架（react）
-    low: C.specials.filter((s) => s.m.hurt && s.m.hurt[3] < 600),   // 一出手就倒在地上（竹僧倒掛）：直直飛來的飛行道具快到了才倒（react）
+    low: C.specials.filter((s) => s.m.hurt && s.m.hurt[3] < 600),
+    shut: C.specials.filter((s) => s.m.shut && s.d === 'd'),       // 縮殼（螺蟹）：揹著殼、拳腳快打到了縮進去（react）   // 一出手就倒在地上（竹僧倒掛）：直直飛來的飛行道具快到了才倒（react）
     jump: C.ai?.jump ?? 0,           // 愛跳多少（想下一步時「跳」的份量多這麼多；青蛙）
     flank: C.ai?.flank ?? 0,         // 繞背（狐狸）：對方面向我的時候先往前後錯開、跑到背後才出手
     keep: C.ai?.keep ?? 0,   // 喜歡站多遠（身體之間的空隙）；角色表可以寫 ai: { keep }。站遠吐泡泡的海牛試過，會被胖鼠衝進來打爆（沒有脫身的辦法）
@@ -225,7 +228,10 @@ function itemAI(S, f, A, L, rx, adz, tw, zb) {
   let best = null, bd = (fan ? 6000 : 3000) + (A.ig ? 600 : 0);                          // 已經在走去撿：找遠一點（不然在範圍邊上一幀去撿一幀退）
   for (const q of S.it) {
     if (q.hold >= 0 || q.y > 0 || q.harm) continue;
-    const I = ITEMS[q.k], need = I.cat === 'food' ? (I.hp && f.hp < (f.mhp * 3) / 5) || (I.mp && f.mp < 400 && !f.mini) : A.iw;
+    const I = ITEMS[q.k], SH = CHARS[f.ch].shell?.kinds[q.k];
+    const need = I.cat === 'food' ? (I.hp && f.hp < (f.mhp * 3) / 5) || (I.mp && f.mp < 400 && !f.mini)
+      : SH ? !f.sh || f.shp * 5 < CHARS[f.ch].shell.kinds[f.sh].hp * 2 || (q.shp ?? SH.hp) > f.shp + 60   // 螺蟹：沒殼、殼快破了、那個殼比較厚才去套（蹲上去是換殼，不是舉起來）
+      : A.iw;
     if (!need || (f.mini && I.cat === 'food')) continue;                                  // 雜兵不搶吃的
     const d = Math.abs(q.x - f.x) + 2 * Math.abs(q.z - f.z);
     if (d < bd) { bd = d; best = q; }
@@ -303,6 +309,7 @@ export function aiBits(S, f) {
   if (!A) return 0;
   if (S.ph !== 'fight' || f.hp <= 0) { A.q.length = 0; A.gt = 0; A.last = 0; return 0; }
   if (S.freeze) return flash(S, f, A);
+  if (A.boss) return bossBits(S, f);                 // 單挑頭目：照套路（bossai.js）
   let b = decide(S, f, A);
   // 拿著吃的時候按攻是喝：想出拳但這時候喝會被打（會算的才換），改成把它丟過去（防＋攻，不能帶方向，帶了是必殺）
   if (f.ik === 3 && (b & BA) && !(b & (BJ | BD | BS)) && CAN_ACT.has(f.act) && lvOf(A).wise && eta(S, f) <= ITEM_MOVES.iDrink.it.at + margin(lvOf(A))) b = BD | BA;
@@ -405,12 +412,23 @@ function decide(S, f, A) {
       const crowd = S.p.some((e) => e.team !== f.team && e.i !== f.hold && e.hp > 0 && !e.gone && Math.abs(e.x - f.x) < 1800 && Math.abs(e.z - f.z) < 1000);
       if (crowd || (L.combo >= 2 && f.mp >= m.grip.sw.mp + 150)) return BA;
     }
+    // 展翅撲（鵝霸）：對方在前面、還撲不到就按住跳往他飄，前後線跟著他；進到撲得到的距離放開（下一幀往他撲）。最低級的不會按住
+    if (m.glide && f.air && f.t >= m.glide.at - 3 && f.t <= m.glide.at && f.chg < m.glide.max && L.combo >= 1) {
+      const dx = (o.x - f.x) * f.face, dz = o.z - f.z;
+      if (dx > 0 && dx + Math.abs(dz) > ((m.drop.r * 3) >> 2)) return BJ | (dz > 90 ? DOWN : dz < -90 ? UP : 0);
+      return 0;
+    }
     // 會連按加段的招：快到的時候按攻（會接拳的難度才會）
     if (m.mash && f.ext < m.mash.n && f.mp >= m.mash.mp && L.combo >= 2 && f.t >= m.mash.at - 8 && f.t < m.mash.at && !(A.last & BA)) return BA;
     // 牙衝停在頂點：會接拳的難度按攻收尾。旁邊還有別的敵人就平打（打飛去撞人），不然一半砸地
     if (m.fork && f.hang > 0 && f.con === 1 && L.combo >= 1 && !(A.last & BA)) {
       const crowd = S.p.some((e) => e.team !== f.team && e.i !== o.i && e.hp > 0 && !e.gone && Math.abs(e.x - f.x) < 3000 && Math.abs(e.z - f.z) < 800);
       return BA | (!crowd && rnd(A) < 0.5 ? (f.face > 0 ? RIGHT : LEFT) : 0);
+    }
+    // 嚇到人（鵝霸嘎嘎威嚇打中、對方背對我還在愣）：收招前按好打得到的必殺（連啄），背後擋不住。會接拳的難度才會
+    if (f.con === 1 && L.combo >= 1 && f.t === m.total - 3 && o.face === f.face && m.hits.some((h) => h.scare)) {
+      const s = K.rush.find((q) => q.m !== m && !q.m.glide && f.mp >= q.m.mp && inR2(R[q.m.id], rx, adz));
+      if (s) { A.q = cmd(s, tw); return A.q.shift(); }
     }
     // 必殺打中、最後一下打完：照難度再接一招必殺
     if (m.kind === 'sp' && m.cancel && f.con === 1 && !f.air && L.combo >= 3 && f.t === m.hits[m.hits.length - 1].on[1] + 1) {
@@ -807,6 +825,15 @@ function react(S, f, A, L, K, tw, aw, sx) {
       const r = reachFor(e)[m.id];
       if (!r || e.t > r.end) continue;
       const facing = (f.x - e.x) * e.face >= -100;
+      // 伸脖子打空（鵝霸的 neck）：嘴尖碰不到我、伸出來的頭在我拳頭打得到的地方 → 算好時間一拳打在頭上（越會反打的越常）
+      if (m.neck && facing && L.punish && ez < Z_REACH && key !== A.seenN) {
+        const J = reachFor(f).A1, head = Math.abs(e.x - f.x) - (r.far - 160);
+        if (J && ex > r.far - 20 && head <= J.far - 60) {
+          A.seenN = key;
+          const land = e.t + J.first + 1, h = m.hits.find((q) => land <= q.on[1] + m.neck);
+          if (h && rnd(A) < L.punish) { A.seen = key; A.q = [...Array(Math.max(0, h.on[0] - land)).fill(0), BA]; if (f.face !== sx) A.q.unshift(tw); return A.q.shift(); }
+        }
+      }
       // 打不到的（遠處空揮騙人）：會算的不去擋、不滾、不格（多留的距離 300 → 7 級 100）
       if (!facing || ex > r.far + 300 - ((L.wise * 200) >> 8) || ez > r.zr + 150) continue;
       A.seen = key;
@@ -821,6 +848,12 @@ function react(S, f, A, L, K, tw, aw, sx) {
       if (cs && k >= 0 && m.hits.length && !m.flash && m.kind !== 'su' && !m.hits.some((h) => h.grab) && rnd(A) < L.parry + (L.sp >> 2)) {
         const C2 = cs.m.catch.on, lo = 3 + C2[0], hi = 3 + C2[1];
         if (k >= lo) { A.q = [...Array(Math.max(0, k - ((lo + hi) >> 1))).fill(0), ...cmd(cs, tw)]; return A.q.shift(); }
+      }
+      // 縮殼（螺蟹）：揹著殼才縮，打到的那一刻落在縮著的前半段
+      const ss = f.sh && K.shut.find((q) => f.mp >= q.m.mp);
+      if (ss && k >= 0 && m.hits.length && !m.hits.some((h) => h.grab) && rnd(A) < L.parry + (L.sp >> 2)) {
+        const lo = 3 + ss.m.shut[0];
+        if (k >= lo) { A.q = [...Array(Math.max(0, k - lo - 4)).fill(0), ...cmd(ss, tw)]; return A.q.shift(); }
       }
       // 格檔：打到前 2 幀按，故意偏 ±3（會失手）；超必殺、撞飛不格
       if (L.parry && k >= 0 && !m.flash && m !== kit(e).C.normals.CD && rnd(A) < L.parry) {
@@ -930,7 +963,7 @@ function plan(S, f, A, L, K, R, o, rx, adz) {
   }
   const sh = A.lv >= 2 && shell(o) ? 2 : 0;                // 對方的象皮、肥肉還在：必殺少出（先戳掉）
   for (const s of K.su) if (f.mp >= s.m.mp && inR2(R[s.m.id], rx, adz) && !grabMiss(s, o)) add(shy(A, L, PS, L.sp >> (2 + sh)), s);
-  for (const s of K.hurl) if (f.mp >= s.m.mp && adz < 300 && rx > 1000 && rx < 3200) add(L.sp >> 1, s);
+  for (const s of K.hurl) if (f.mp >= s.m.mp && (!s.m.eject || (f.sh && f.shp * 2 < CHARS[f.ch].shell.kinds[f.sh].hp)) && adz < 300 && rx > 1000 && rx < 3200) add(L.sp >> 1, s);
   for (const s of K.heal) if (f.mp >= s.m.mp + 100 && f.hp < (f.mhp * 3) / 5 && rx > 2400 && !S.it.some((q) => q.own === f.i)) add(L.sp >> 2, s);
   for (const s of K.rush) if (f.mp >= s.m.mp + (W.rush > 16 ? 50 : 200) && inR2(R[s.m.id], rx, adz) && !grabMiss(s, o)) add(shy(A, L, PS, sc(L.sp >> (3 + sh), W.rush)), s);
   let tot = 0;

@@ -13,6 +13,9 @@ import { spawnItem, giveItem } from './item.js';
 import { placeTraps } from './trap.js';
 import { openPick, openChoice, pickStep, keepCards, draw, addCard, stackable } from './card.js';
 import { FLOORS, makeRoute, secAt, openWay, wayStep } from './route.js';
+import { duelSec, duelStep } from './duel.js';
+import { coopPre } from './coop.js';
+import { bossInit } from './bossai.js';
 
 const MAX_P = 16;                 // 場上最多幾格（抓人、打到誰都用格子號碼記，hitList 只留 4 位元）
 const ZS = [-1350, 1050, -300, 1650, 450, -1800];   // 敵人進場的前後位置，照順序輪
@@ -54,8 +57,9 @@ const STY_DIV = 4, STY_CAP = 250, HURT_K = 600, SLOW_SEC = 15, PAR_BASE = 8, PAR
 // chars：玩家選的角色（1 或 2 隻），id：哪一關。seed：亂數種子（線上兩邊要一樣）；score：上一關帶過來的分數（每個玩家一格，沒寫就從頭）。
 // cards：上一關帶過來的強化卡（每個玩家一格，f.ck 的寫法）；deck false＝這次不抽卡（tools 量難度對照用）。
 // 命每關開始都補滿（2026-11-25：原本帶過去，但接關免費補滿，剩一條命進下一關反而不如故意死）
+// 單挑頭目（關卡表寫 duel，quests/bosses.js）：只有頭目那一站、不抽卡、頭目一開始就站在場上（開場報名字）
 export function newQuest(chars, id, opt = {}) {
-  const Q = QUESTS[id], rt = makeRoute(Q, (opt.seed | 0) || 7), sec = secAt(Q, { rt, path: [0] }, 0);
+  const Q = QUESTS[id], rt = Q.duel ? [[{ l: 1, k: 'b', t: -1 }]] : makeRoute(Q, (opt.seed | 0) || 7), sec = Q.duel ? duelSec(Q) : secAt(Q, { rt, path: [0] }, 0);
   const S = {
     f: 0, ph: 'intro', pt: 0, round: 1, wins: [0, 0], winner: -2, rw: -2,
     freeze: 0, fwho: -1, pid: 0,
@@ -68,7 +72,7 @@ export function newQuest(chars, id, opt = {}) {
     dead: [], hurt: [],             // 難度的尺：每個玩家掉了幾條命、每一段被打掉多少血（結算畫面、tools/quest-balance.mjs 看）
     sty: [], grade: [], secF: 0, secHp: 0, secD: [], secC: [],   // 每段的打法分、評價（0 S 1 A 2 B 3 C，-1 還沒打完）；這段從第幾幀開始、出過的敵人總血、開始時每人掉過幾條命、這段有沒有接關
     tr: [], trid: 0,                // 場地機關（trap.js）
-    deck: opt.deck === false ? 0 : 1, ks: (((opt.seed | 0) || 7) ^ 0x5bd1e995) | 0, pick: null,   // 強化卡：每段打完三選一（card.js openPick）、抽卡的亂數、正在選的那一輪
+    deck: opt.deck === false || Q.duel ? 0 : 1, ks: (((opt.seed | 0) || 7) ^ 0x5bd1e995) | 0, pick: null,   // 強化卡：每段打完三選一（card.js openPick）、抽卡的亂數、正在選的那一輪
     rt, path: [0], way: null,       // 路線圖（route.js）：每站的路口、走過的路、正在選路
     streak: [],                     // 每個玩家連續幾站沒掉命（打完評價時算）
   };
@@ -82,19 +86,24 @@ export function newQuest(chars, id, opt = {}) {
   });
   placeItems(S, sec);
   placeTraps(S, sec);
+  if (Q.duel) { S.duel = 1; S.wave = 0; S.pend = sec.waves[0].map((e) => ({ ...e })); while (S.pend.length) { S.st = 0; spawnNext(S); } S.ev = []; }
   return S;
 }
 
+const secOf = (Q, S, n) => (Q.duel ? duelSec(Q) : secAt(Q, S, n));
+
 const players = (S) => S.p.filter((f) => f.pl >= 0);
 const out = (S, f) => f.hp <= 0 && S.lives[f.pl] <= 0;
+
+export const DUEL_INTRO = 200;                              // 單挑的開場：鏡頭推到頭目面前、報名字（view updateCamera、hud 的 bossin）
 
 // match.step 記完輸入之後交給這裡
 export function questStep(S) {
   const Q = QUESTS[S.quest];
   if (S.ph === 'intro') {
     S.pt++;
-    if (S.pt === 1) S.ev.push({ k: 'stage', n: Q.no, name: Q.name });
-    if (S.pt >= 100) { S.ph = 'fight'; S.pt = 0; S.secF = S.f; S.ev.push({ k: 'fight' }); }
+    if (S.pt === 1) S.ev.push(Q.duel ? { k: 'boss', s: S.boss, name: '', say: Q.bossSay || '' } : { k: 'stage', n: Q.no, name: Q.name });   // 單挑：開場就是頭目報名字
+    if (S.pt >= (Q.duel ? DUEL_INTRO : 100)) { S.ph = 'fight'; S.pt = 0; S.secF = S.f; S.ev.push({ k: 'fight' }); }
     return;
   }
   if (S.ph === 'over') { S.pt++; return; }
@@ -122,12 +131,14 @@ export function questStep(S) {
   const clear = S.ph === 'clear';
   if (clear && ++S.pt >= 240) { S.ph = 'over'; S.pt = 0; S.winner = 0; S.ev.push({ k: 'over', w: 0 }); return; }
 
+  if (Q.duel) coopPre(S);                             // 單挑兩個人打：丟隊友（要在 think 之前）
   const hp0 = S.p.map((f) => f.hp);
   world(S, false);
   for (const f of S.p) if (f.pl >= 0 && f.hp < hp0[f.i]) S.hurt[f.pl][S.sec] += hp0[f.i] - Math.max(0, f.hp);
   score(S, hp0);
   // 第二階段（關卡表 rage）：頭目血剩一半，電腦高兩級、魔力補滿、一下子打不到
   for (const f of S.p) if (f.rage === 1 && f.hp > 0 && f.hp * 2 <= f.mhp) { f.rage = 2; if (f.ai) f.ai.lv = Math.min(LV_MAX, f.ai.lv + 2); f.mp = MP; f.iv = Math.max(f.iv, 50); S.ev.push({ k: 'boss', s: f.i, name: Q.rageName || '' }); }
+  if (Q.duel) duelStep(S, Q, hp0);
   lifeCycle(S);
   contCheck(S);
   if (players(S).every((f) => out(S, f))) { S.ph = 'cont'; S.pt = 0; S.ev.push({ k: 'contask' }); return; }
@@ -220,7 +231,7 @@ function contCheck(S) {
 
 // 這一段的敵人一波一波出；清完一段：最後一段就過關，不然打開右邊等玩家走過去
 function progress(S, Q) {
-  const sec = secAt(Q, S, S.sec);
+  const sec = secOf(Q, S, S.sec);
   if (S.go) {
     const next = secAt(Q, S, S.sec + 1);
     const lead = Math.max(...players(S).filter((f) => f.hp > 0).map((f) => f.x), -1e9);
@@ -245,7 +256,7 @@ function progress(S, Q) {
     S.st = 0; S.wt = 50;
     return;
   }
-  const then = S.sec + 1 < FLOORS ? 'go' : 'clear';
+  const then = !Q.duel && S.sec + 1 < FLOORS ? 'go' : 'clear';
   if (sec.k === 'r') { if (!campfire(S, then)) afterSec(S, Q, then); return; }   // 營火：不評價、休息或疊卡
   if (sec.k !== 'c') grade(S);
   if (S.deck && openPick(S, then, sec.k === 'c' || sec.k === 'e' ? 2 : 0, bonusOf(S, sec.k))) { if (sec.k === 'c') S.pick.cost = CHEST_COST; return; }
@@ -344,10 +355,10 @@ function spawnNext(S) {
   const live = players(S).filter((f) => f.hp > 0);
   const cx = live.length ? (Math.min(...live.map((f) => f.x)) + Math.max(...live.map((f) => f.x))) >> 1 : (S.lo + S.hi) >> 1;
   const C = CHARS[e.ch];
-  const x = Math.max(S.lo + C.w + 100, Math.min(S.hi - C.w - 100, cx + (e.side === 'L' ? -IN_X : IN_X)));
+  const x = e.x != null ? S.lo + e.x : Math.max(S.lo + C.w + 100, Math.min(S.hi - C.w - 100, cx + (e.side === 'L' ? -IN_X : IN_X)));   // 寫了 x 的（單挑頭目）直接站在那裡
   if (slot < 0) slot = S.p.length;
   const f = newFighter(e.ch, slot, 1, x, e.side === 'L' ? 1 : -1);
-  f.z = ZS[(S.f + slot) % ZS.length];
+  f.z = e.z ?? ZS[(S.f + slot) % ZS.length];
   const kc = cardsPer(S);
   f.hp = f.mhp = ((e.hp * (e.boss ? BOSS_BY_N : HP_BY_N)[Math.min(S.np, HP_BY_N.length - 1)] / 100) * (1000 + CARD_HP * kc / 10) / 1000) | 0;
   S.secHp += f.mhp;
@@ -362,6 +373,7 @@ function spawnNext(S) {
   if (e.rage) f.rage = 1;                             // 血剩一半進第二階段（questStep）
   if (e.pack) f.pack = 1;                             // 一起上的頭目：共用帶頭權（ai.js packTok）
   f.ai = newAI(e.lv, (S.seed ^ Math.imul(S.f + 1, 0x9e3779b1) ^ Math.imul(slot + 1, 0x85ebca6b)) >>> 0, f.mini);
+  if (C.boss) bossInit(f.ai);                         // 單挑頭目：照套路出招（bossai.js）
   S.p[slot] = f;
   if (e.boss && !(e.pack && S.boss >= 0 && S.p[S.boss]?.pack && S.p[S.boss].gone !== 2)) { S.boss = slot; S.ev.push({ k: 'boss', s: slot, name: e.pack ? QUESTS[S.quest].bossName : '', say: QUESTS[S.quest].bossSay || '' }); }   // 一起上的只報第一個
   S.ev.push({ k: 'spawn', s: slot });

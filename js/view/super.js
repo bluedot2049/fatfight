@@ -163,6 +163,7 @@ export class SuperShow {
       // 亮的：放招的那隻（KO 的話全部的人）、所有特效、光束、飛行道具
       const lit = [];
       if (who >= 0 && v.fighters[who]) lit.push(v.fighters[who].model.root);
+      if (who >= 0 && v.rain) for (const o of v.rain.live) lit.push(o.m);   // 螺蟹超必殺掉下來的海螺跟放的人一起亮
       if (fin) for (const f of v.fighters) if (f) lit.push(f.model.root);
       lit.push(...glow);
       // 追光照在放招的那隻

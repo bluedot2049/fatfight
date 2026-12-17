@@ -100,6 +100,25 @@ export const DEMOS = {
     { id: 'daogua', name: '倒掛', kind: 'sp', ...antiAir() },
     { id: 'chan', name: '萬竹沖天', kind: 'su', d: 1500, in: cmd(UP, BJ), len: 150 },
   ],
+  goose: [
+    ...normals({ cw: 6, combo: 950, crouch: 900, cd: 950, run: 2700, runN: 5, jump: 1700, jumpN: 7, dash: 3300, dashN: 4 }),
+    { id: 'peck', name: '連啄', kind: 'sp', d: 1100, in: [...cmd(RIGHT, BA), ...W(12), BA, ...W(6), BA], len: 100 },
+    // 按住跳滑翔，放開撲下
+    { id: 'glide', name: '展翅撲', kind: 'sp', d: 3600, in: [...cmd(RIGHT, BJ), ...H(BJ, 40)], len: 110 },
+    { id: 'honk', name: '嘎嘎威嚇', kind: 'sp', d: 1200, in: cmd(DOWN, BA), foe: 'guard', len: 90 },
+    { id: 'flap', name: '翅膀上搧', kind: 'sp', ...antiAir(1700) },
+    { id: 'flock', name: '鵝群過境', kind: 'su', d: 2400, in: cmd(UP, BJ), len: 150 },
+  ],
+  crab: [
+    ...normals({ cw: 6, combo: 900, crouch: 750, cd: 950, run: 2300, runN: 5, jump: 1500, jumpN: 6, dash: 3200, dashN: 4 }),
+    { id: 'roll', name: '滾殼', kind: 'sp', d: 2400, in: cmd(RIGHT, BA), len: 90 },
+    // 殼丟出去打中，自己光溜溜
+    { id: 'eject', name: '脫殼砲', kind: 'sp', d: 2200, in: cmd(RIGHT, BJ), len: 90 },
+    { id: 'rise', name: '鉗昇', kind: 'sp', ...antiAir(1700) },
+    // 對手走過來出拳打在殼上，按住攻縮久一點再掃一圈
+    { id: 'shut', name: '縮殼', kind: 'sp', d: 1300, in: [...cmd(DOWN, BA), ...H(BA, 24)], foe: [...H(LEFT, 4), BA], len: 100 },
+    { id: 'tide', name: '萬螺潮湧', kind: 'su', d: 2200, in: cmd(UP, BJ), len: 160 },
+  ],
 };
 
 // 對手預設是胖鼠，胖鼠自己的示範對灰牛

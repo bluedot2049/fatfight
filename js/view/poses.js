@@ -5,7 +5,8 @@
 //       aN aF 兩隻手往前舉、aNz aFz 往外張、lN lF 腿往前踢、tail 尾巴往上、sink 鑽進地底、
 //       roll 身體往靠鏡頭那邊歪（重心換腳）、hy 頭往遠邊轉（負的轉向鏡頭）、hr 頭往靠鏡頭那邊歪、wag 尾巴左右搖、
 //       ear 耳朵往外張（臘腸狗）、tk tkx 象鼻抬起來多少、往哪邊偏（鼻象）、fl 手上托的火多大（企鵝，view 畫）、
-//       kn cw 拿著反握的苦無、肩上停著烏鴉（爛熊，models.js stanceProps；過一半才出現）
+//       kn cw 拿著反握的苦無、肩上停著烏鴉（爛熊，models.js stanceProps；過一半才出現）、
+//       nk 脖子往前放倒拉長（1＝整條往前伸到底，負的往後挺）、jw 張嘴（鵝霸，models.js 的 neck）
 
 import { MOVES, CHARS } from '../sim/chars/index.js';
 import { paceLen } from '../sim/moves.js';
@@ -147,6 +148,32 @@ const STANCE = {
       const r = Math.sin(Math.min(1, (u - 0.5) / 0.5) * Math.PI);   // 合掌一鞠躬
       return { aN: 1.55, aF: 1.55, aNz: -0.62, aFz: -0.62, lean: 0.05 + 0.3 * r, bend: 0.12 * r, head: 0.12 + 0.25 * r, sq: -0.02, hy: -0.12 };
     },
+  },
+  // 鵝霸：公園惡霸。胸挺著、脖子挺直、頭微微往下壓著瞪人，翅膀稍微撐開（找架打），頭一前一後地點；
+  // 耍帥＝脖子壓低往前伸、張嘴「嘶——」，翅膀張開拍兩下
+  goose: {
+    base: { lean: -0.08, bend: -0.1, head: 0.18, hy: -0.12, sq: 0.02, aN: 0.15, aF: 0.2, aNz: 0.3, aFz: 0.3, tail: 0.3, nk: -0.08, lN: 0.15, lF: -0.12 },
+    hz: 0.7,
+    beat: (s, c) => ({ nk: -0.08 + 0.07 * s, head: 0.18 - 0.06 * s, by: 0.008 * c, aNz: 0.3 + 0.04 * c, aFz: 0.3 + 0.04 * c, wag: 0.25 * s, tail: 0.3 }),
+    tn: 100, mark: [0.15, 0.62],
+    taunt: (u) => {
+      if (u < 0.55) { const r = Math.min(1, u / 0.12); return { nk: 1.0 * r, head: 0.3 * r, jw: 0.8 * r, lean: 0.22 * r, bend: 0.2 * r, aN: 0.2, aF: 0.2, aNz: 0.7 + 0.5 * r, aFz: 0.7 + 0.5 * r, sq: -0.04, tail: 0.5, hr: 0.04 * Math.sin(u * 80) }; }   // 嘶——
+      const b = Math.sin((u - 0.55) / 0.45 * Math.PI * 4);
+      return { nk: -0.15, head: -0.1, jw: 0.5 * Math.max(0, b), lean: -0.12, bend: -0.12, aN: 0.5, aF: 0.5, aNz: 1.5 + 0.35 * b, aFz: 1.5 + 0.35 * b, sq: 0.05, tail: 0.6 };   // 挺胸展翅拍兩下
+    },
+  },
+};
+// 螺蟹：大鉗（遠手）舉在面前當盾、小鉗（近手）收在胸口，壓低身子左右橫著晃（螃蟹走位）；
+// 耍帥＝大鉗喀喀夾兩下，再整隻縮進殼裡探頭出來眨眼
+STANCE.crab = {
+  base: { lean: 0.08, bend: 0.04, head: -0.06, hy: -0.2, sq: -0.04, aF: 2.3, aFz: 0.15, aN: 0.85, aNz: -0.25, lN: 0.2, lF: -0.15, roll: 0.02 },
+  hz: 0.8,
+  beat: (s, c) => ({ roll: 0.07 * s, spin: 0.05 * s, by: 0.012 * Math.abs(c), aF: 2.3 + 0.08 * c, aN: 0.85 - 0.06 * c, head: -0.06 + 0.03 * s }),
+  tn: 100, mark: [0.15, 0.3, 0.62],
+  taunt: (u) => {
+    if (u < 0.45) { const b = Math.max(0, Math.sin(u * Math.PI * 8.9)); return { aF: 1.9 + 0.25 * b, aFz: 0.5, aN: 0.7, head: -0.25, hy: -0.35, lean: -0.05, sq: 0.03 * b }; }   // 大鉗舉高喀喀夾
+    const r = Math.sin(Math.min(1, (u - 0.45) / 0.55) * Math.PI);   // 縮進殼裡再探出來（view 照姿勢把前半身縮小）
+    return { sq: -0.22 * r, aN: 0.4, aF: 0.4, aNz: -0.3, aFz: -0.3, head: 0.25 * r, lean: -0.15 * r, by: -0.02 * r };
   },
 };
 export const stanceOf = (ch) => STANCE[ch] || PLAIN;
@@ -348,6 +375,35 @@ Object.assign(ATK, {
     skyfall: { w: { aN: 1.8, aF: 1.8, aNz: -0.5, aFz: -0.5, head: -0.5, sq: 0.12 }, s: { aN: 2.9, aF: 2.9, lean: 1.05, lN: -0.4, lF: -0.4, sq: 0.18 } },                                    // 天外流星墜：捶胸衝天→化身流星俯衝
     skyfallS: { w: { aN: 2.8, aF: 2.8, lean: -0.2, head: -0.3 }, s: { aN: 0.9, aF: 0.9, aNz: 0.6, aFz: 0.6, lean: 0.68, bend: 0.42, sq: -0.3, by: -0.05, head: 0.3 } },                    // 天外流星墜砸地狂轟
   },
+  // 鵝霸：啄的都是脖子往前伸（nk），翅膀當手拍；連啄、展翅撲、嘎嘎威嚇、翅膀上搧、鵝群過境在 goosePose
+  goose: { ...GEN,
+    peck1: { w: { nk: 0, head: -0.2, lean: -0.05 }, s: { nk: 0.8, head: 0.12, lean: 0.15 } },                                   // 啄
+    sC: { w: { aF: -0.4, aFz: 0.9, spin: -0.3 }, s: { aF: 1.5, aFz: 0.6, lean: 0.2, spin: 0.4, nk: 0.15 } },                   // 翅拍：遠邊的翅膀往前搧
+    neckH: { w: { nk: 0.15, spin: -0.45, head: -0.3, lean: -0.1 }, s: { nk: 1.05, spin: 0.45, lean: 0.3, head: 0.15, jw: 0.5 } },   // 長頸甩
+    peckL: { w: { nk: 0.2 }, s: { nk: 0.85, head: 0.55 } },                                                                     // 低啄
+    crB: { w: { aN: -0.3, aNz: 0.6 }, s: { aN: 1.3, aNz: 0.5, lean: 0.1 } },                                                    // 蹲著翅膀往前掃
+    neckL: { w: { spin: -0.4, nk: 0.3 }, s: { spin: 2.5, lean: 0.35, nk: 0.95, head: 0.5, tail: 0.5 } },                      // 掃頸：壓低轉一圈，脖子貼地掃
+    CD: { w: { lean: -0.3, bend: -0.35, nk: -0.3, aNz: 1.2, aFz: 1.2 }, s: { lean: 0.45, bend: 0.25, sq: -0.08, bz: 0.15, nk: 0.2, aNz: 1.4, aFz: 1.4, jw: 0.6 } },   // 胸撞：展翅挺胸撞過去
+    runPeck: { w: { nk: 0.3, lean: 0.3 }, s: { nk: 1.05, lean: 0.5, head: 0.15, aNz: 1.2, aFz: 1.2, jw: 0.4 } },             // 衝啄
+    jPeck: { w: { nk: 0.1, head: -0.3 }, s: { nk: 0.9, head: 0.55, lean: 0.3, aNz: 1.2, aFz: 1.2 } },                          // 空中往下啄
+    jD: { w: { lean: -0.2, aNz: 1.3, aFz: 1.3 }, s: { lean: 0.85, sq: -0.12, aN: 1.0, aF: 1.0, aNz: 1.5, aFz: 1.5, nk: 0.4 } },   // 展翅壓
+    runS: { w: { lean: 0.35, sq: -0.12 }, s: { lean: 1.25, by: 0.24, aN: 0.2, aF: 0.2, aNz: 1.35, aFz: 1.35, nk: 0.55, head: -0.55, lN: -0.4, lF: -0.4 } },   // 滑肚：趴下去肚子滑、翅膀張開
+    glideS: { w: { nk: 0.4, lean: 0.4, aNz: 1.2, aFz: 1.2 }, s: { nk: 1.0, lean: 0.5, head: 0.3, aNz: 0.9, aFz: 0.9, sq: -0.12, jw: 0.5 } },   // 撲下來落地再啄
+  },
+  // 螺蟹：小鉗（近手）快戳、大鉗（遠手）剪和錘；回身殼撞是轉過去用殼頂
+  crab: { ...GEN,
+    sA: { w: { aN: 0.2, aNz: -0.3 }, s: { aN: 1.75, aNz: -0.1, lean: 0.18, aF: 0.9 } },
+    sC: { w: { aF: 0.6, aFz: 0.9, spin: -0.3 }, s: { aF: 1.7, aFz: -0.15, lean: 0.25, spin: 0.35 } },
+    sD: { w: { aF: 2.9, aFz: 0.3, lean: -0.2, head: -0.2 }, s: { aF: 0.9, aFz: 0.1, lean: 0.45, bend: 0.25, sq: -0.12 } },
+    crA: { w: {}, s: { aN: 1.3, aNz: -0.2 } },
+    crB: { w: { aF: 0.2 }, s: { aF: 2.2, lean: -0.1, head: -0.2 } },
+    crD: { w: { spin: -0.4, aF: 1.0, aFz: 1.2 }, s: { spin: 2.6, lean: 0.3, aF: 1.1, aFz: 1.4 } },
+    CD: { w: { spin: Math.PI * 0.6, sq: -0.15 }, s: { spin: Math.PI, lean: -0.35, bz: -0.15, sq: -0.08 } },
+    jC: { w: { aF: 0.6 }, s: { aF: 2.0, lean: 0.35 } },
+    jD: { w: { lean: -0.2 }, s: { spin: Math.PI, lean: -0.5, sq: -0.15 } },
+    rise: { w: { sq: -0.25, aF: 0.3 }, s: { aF: 2.9, aN: 1.9, head: -0.35, sq: 0.15 } },
+    belly: { w: { lean: 0.3, sq: -0.15 }, s: { lean: 1.1, by: 0.1, aN: 2.2, aF: 2.2, head: -0.5, lN: -0.5, lF: -0.5 } },
+  },
   // 竹僧（醉拳）：坐著、躺著出的招從那個架勢起手（PANDA_FROM），收在坐、躺的（招式的 stc）收回那個架勢
   panda: { ...GEN,
     push: { w: { aN: 0.6, aF: 0.6, aNz: -0.2, aFz: -0.2, lean: -0.12, sq: -0.06 }, s: { aN: 1.55, aF: 1.55, aNz: -0.12, aFz: -0.12, lean: 0.25, bend: 0.12, bz: 0.08 } },   // 雙推掌
@@ -413,6 +469,9 @@ Object.assign(ATK, {
     upjet: UPPER,
   },
   worker: { ...GEN, helmet: UPPER },
+  anchor: { ...GEN, smash: ATK.moss.smash, upjet: UPPER,   // 單挑頭目鐵錨號（跟機器人差不多）
+    spinarm: { w: { spin: -0.8, aNz: 1.4, aFz: 1.4, aN: 0.4, aF: 0.4 }, s: { spin: 5.5, aNz: 1.5, aFz: 1.5, aN: 0.4, aF: 0.4, lean: 0.12 } },
+  },
   alien: { ...GEN,
     push: { w: { aN: 0.6, aF: 0.6, lean: -0.15, sq: -0.06 }, s: { aN: 1.5, aF: 1.5, lean: 0.15, head: 0.1 } },                         // 兩手往前一推
     smash: { w: { aN: 2.8, aF: 2.8, head: -0.3, lean: -0.15 }, s: { aN: 0.8, aF: 0.8, lean: 0.3, head: 0.25 } },                       // 兩手舉高往下一壓
@@ -421,7 +480,7 @@ Object.assign(ATK, {
   },
 });
 
-const KEYS = ['by', 'bz', 'lean', 'bend', 'sq', 'spin', 'tumble', 'head', 'aN', 'aF', 'aNz', 'aFz', 'lN', 'lF', 'tail', 'sink', 'roll', 'hy', 'hr', 'wag', 'ear', 'tk', 'tkx', 'fl', 'kn', 'cw'];
+const KEYS = ['by', 'bz', 'lean', 'bend', 'sq', 'spin', 'tumble', 'head', 'aN', 'aF', 'aNz', 'aFz', 'lN', 'lF', 'tail', 'sink', 'roll', 'hy', 'hr', 'wag', 'ear', 'tk', 'tkx', 'fl', 'kn', 'cw', 'nk', 'jw'];
 export const ZERO = Object.fromEntries(KEYS.map((k) => [k, 0]));
 const ease = (x) => 1 - (1 - x) * (1 - x);
 function mix(a, b, k) {
@@ -483,6 +542,8 @@ export function poseOf(f, clock) {
     const w = Math.sin(clock * 15 + f.i * 1.3);
     p = over(p, { aN: 0.15, aF: 0.15, aNz: 1.25 + 0.6 * w, aFz: 1.25 + 0.6 * w, by: 0.03 * w, lN: 0.5, lF: 0.5, lean: f.act === 'stand' ? 0.1 : 0.3 });
   }
+  // 鵝霸跑起來：脖子往前伸、翅膀半張一上一下拍（追著人跑的樣子）
+  if (f.ch === 'goose' && f.act === 'run') { const w = Math.sin(clock * 16 + f.i); p = over(p, { nk: 0.55, head: 0.1, lean: 0.3, aN: 0.2, aF: 0.2, aNz: 1.1 + 0.35 * w, aFz: 1.1 + 0.35 * w, jw: 0.3 }); }
   // 舉著重物：手一直舉在頭上
   if (f.ik === 2 && f.act !== 'atk') p = over(p, { aN: BASE.lift.aN, aF: BASE.lift.aF, aNz: BASE.lift.aNz, aFz: BASE.lift.aFz });
   return mix(ZERO, p, 1);
@@ -589,9 +650,122 @@ const PANDA_FROM = { sitA: 'sit', sitB: 'sit', sitC: 'sit', sitJ: 'sit', xieS: '
 const SEAT = { sit: BASE.sit, lie: BASE.lay };
 const TAU = Math.PI * 2;
 
+// 鵝霸的必殺（整段自己算）：連啄每一下脖子伸到底再縮一點、展翅撲滑翔時翅膀張平、嘎嘎威嚇展翅張嘴往前伸、
+// 翅膀上搧兩翅往上再往下拍、鵝群過境定格時仰頭叫、最後展翅衝過去。沒寫的回 null 照一般的算
+function goosePose(f, m, id, t, clock) {
+  const home = rest(f);
+  if (id === 'peck') {
+    const a0 = m.hits[0].on[0], a1 = m.hits[m.hits.length - 1].on[1];
+    const wind = { nk: 0.1, head: -0.35, lean: -0.12, sq: 0.06, aNz: 0.6, aFz: 0.6 };
+    if (t < a0) return mix(home, wind, ease(t / Math.max(1, a0)));
+    if (t <= a1 + 2) {
+      let k = 0;                                       // 這幀離哪一下最近：打的那兩幀伸到底，中間縮回一點
+      for (const h of m.hits) { const d = t - h.on[0]; if (d >= -2 && d <= 2) k = Math.max(k, 1 - Math.abs(d + 0.3) / 2.5); }
+      return { nk: 0.45 + 0.65 * k, head: 0.1 * k, lean: 0.18 + 0.08 * k, bend: 0.1, aN: 0.3, aF: 0.3, aNz: 0.75, aFz: 0.75, jw: 0.5 * k, tail: 0.4, sq: -0.04 * k };
+    }
+    return mix({ nk: 0.6, lean: 0.2, aNz: 0.7, aFz: 0.7 }, home, ease(Math.min(1, (t - a1 - 2) / Math.max(1, m.total - a1 - 2))));
+  }
+  if (id === 'glide') {
+    const G = m.glide;
+    if (!f.air) return t < m.jump[0] ? mix(home, { sq: -0.25, aNz: 1.0, aFz: 1.0, lean: 0.1 }, t / Math.max(1, m.jump[0])) : null;
+    if (f.t < G.at && !f.chg) return { aN: 0.3, aF: 0.3, aNz: 1.4 + 0.5 * Math.sin(t * 1.4), aFz: 1.4 + 0.5 * Math.sin(t * 1.4), lean: 0.2, lN: -0.4, lF: -0.4, nk: 0.2, tail: 0.4 };   // 跳起來拍翅膀
+    if (f.t < G.at && f.chg > 0) { const w = Math.sin(clock * 5); return { aN: 0, aF: 0, aNz: 1.5 + 0.1 * w, aFz: 1.5 + 0.1 * w, lean: 0.3, by: 0.02 * w, lN: -0.6, lF: -0.6, nk: 0.35, head: 0.05, tail: 0.5 }; }   // 滑翔：翅膀往上張成 V、微微起伏（側面看得到）
+    return { aN: 0.6, aF: 0.6, aNz: 0.9, aFz: 0.9, lean: 0.75, nk: 0.8, head: 0.35, lN: -0.7, lF: -0.7, jw: 0.5, tail: 0.6 };                                   // 往下撲
+  }
+  if (id === 'honk') {
+    const a0 = m.hits[0].on[0], a1 = m.hits[0].on[1] + 8;
+    const suck = { nk: -0.35, head: -0.25, lean: -0.15, bend: -0.15, sq: 0.08, aN: 0.3, aF: 0.3, aNz: 0.9, aFz: 0.9, tail: 0.5 };
+    const blare = (v) => ({ nk: 0.6, head: -0.05, lean: 0.2, bend: 0.12, sq: 0.1, aN: 0.6, aF: 0.6, aNz: 1.75 + 0.08 * v, aFz: 1.75 + 0.08 * v, jw: 0.95 + 0.05 * v, tail: 0.7, hr: 0.05 * v });
+    if (t < a0) return mix(home, suck, ease(t / Math.max(1, a0)));
+    if (t <= a1) return blare(Math.sin(clock * 60));
+    return mix(blare(0), home, ease(Math.min(1, (t - a1) / Math.max(1, m.total - a1))));
+  }
+  if (id === 'flap') {
+    const h0 = m.hits[0].on[0], h1 = m.hits[1].on[0], e = m.hits[1].on[1] + 2;
+    const low = { aN: 0.3, aF: 0.3, aNz: 0.2, aFz: 0.2, sq: -0.15, lean: 0.1, nk: -0.1 };
+    const up = { aN: -0.4, aF: -0.4, aNz: 1.5, aFz: 1.5, sq: 0.12, lean: -0.2, nk: -0.25, head: -0.3, by: 0.03 };
+    const down = { aN: 1.2, aF: 1.2, aNz: 0.3, aFz: 0.3, sq: -0.18, lean: 0.35, bend: 0.2, nk: 0.5, head: 0.3, jw: 0.6 };
+    if (t < h0) return mix(home, low, ease(t / Math.max(1, h0)));
+    if (t < h1 - 1) return mix(low, up, Math.min(1, (t - h0 + 1) / 2));
+    if (t <= e) return mix(up, down, Math.min(1, (t - h1 + 2) / 2));
+    return mix(down, home, ease(Math.min(1, (t - e) / Math.max(1, m.total - e))));
+  }
+  if (id === 'flock') {
+    const go = m.vx[1][0], end = m.vx[m.vx.length - 1][0];
+    const call = { nk: -0.3, head: -0.55, jw: 1, lean: -0.2, bend: -0.15, sq: 0.1, aN: 0.7, aF: 0.7, aNz: 1.7, aFz: 1.7, tail: 0.7 };
+    if (t < go - 4) { const w = Math.sin(clock * 14); return over(call, { aNz: 1.7 + 0.25 * w, aFz: 1.7 + 0.25 * w, jw: 0.85 + 0.15 * Math.sin(clock * 40) }); }   // 仰頭大叫叫鵝群、翅膀一直拍
+    const s = Math.sin(t * 1.6);
+    const dash = { nk: 0.9, head: 0.15, jw: 0.7, lean: 0.55, aN: 0.4, aF: 0.4, aNz: 1.4 + 0.3 * s, aFz: 1.4 - 0.3 * s, lN: 0.9 * s, lF: -0.9 * s, tail: 0.6 };
+    if (t < go) return mix(call, dash, (t - go + 4) / 4);
+    if (t <= end) return dash;
+    return mix(dash, home, ease(Math.min(1, (t - end) / Math.max(1, m.total - end))));
+  }
+  return null;
+}
+
+// 螺蟹整段自己算的招：滾殼（縮進殼往前滾）、縮殼（縮著、最後一轉）、脫殼砲（甩出去之後光溜溜往後一縮）、
+// 亂剪（兩鉗輪流剪）、橫行（橫著閃、身體跟著歪）、挖殼（埋頭兩鉗扒沙）、萬螺潮湧（雙鉗舉天）、套殼（鑽進去扭兩下）。沒寫的回 null
+function crabPose(f, m, id, t, clock) {
+  const home = rest(f), tuck = { sq: -0.3, aN: 0.3, aF: 0.3, aNz: -0.35, aFz: -0.35, head: 0.35, lN: -0.4, lF: -0.4 };
+  if (id === 'shroll') {
+    const e = m.vx ? m.vx[m.vx.length - 1][0] : m.total;
+    if (t < 4) return mix(home, tuck, t / 4);
+    if (t <= e) return over(tuck, { tumble: (t - 4) * 0.42, by: 0.05 });
+    return mix(over(tuck, { tumble: Math.round((e - 4) * 0.42 / (Math.PI * 2)) * Math.PI * 2 }), home, ease(Math.min(1, (t - e) / Math.max(1, m.total - e))));
+  }
+  if (id === 'shut') {
+    const a = m.hits[0].on[0], b = m.hits[0].on[1] + 2;
+    if (t < 3) return mix(home, tuck, t / 3);
+    if (t < a) return over(tuck, { by: 0.005 * Math.sin(clock * 30) });
+    if (t <= b) return over(tuck, { spin: ((t - a) / Math.max(1, b - a)) * Math.PI * 2, aF: 1.3, aFz: 1.4, aN: 1.1, aNz: 1.2 });
+    return mix(over(tuck, { aF: 1.3, aFz: 1.4 }), home, ease(Math.min(1, (t - b) / Math.max(1, m.total - b))));
+  }
+  if (id === 'eject') {
+    const a = m.eject.at;
+    const wind = { lean: 0.35, bend: 0.2, sq: -0.2, aN: 0.3, aF: 0.3, head: 0.3 };
+    const fling = { lean: -0.55, bend: -0.25, sq: 0.12, aN: 2.4, aF: 2.6, aNz: 0.6, aFz: 0.6, head: -0.3, by: 0.06 };
+    if (t < a) return mix(home, wind, ease(t / Math.max(1, a)));
+    if (t < a + 6) return mix(wind, fling, (t - a) / 6);
+    return mix(fling, home, ease(Math.min(1, (t - a - 6) / Math.max(1, m.total - a - 6))));
+  }
+  if (id === 'snip') {
+    const a0 = m.hits[0].on[0], a1 = m.hits[m.hits.length - 1].on[1];
+    if (t < a0) return mix(home, { lean: 0.35, aN: 0.6, aF: 0.6, sq: -0.1 }, t / Math.max(1, a0));
+    if (t <= a1) { const s = Math.sin(t * 1.6); return { lean: 0.3, bend: 0.12, aN: 1.4 + 0.5 * s, aF: 1.4 - 0.5 * s, aNz: -0.1, aFz: 0.2 * s, spin: 0.15 * s, head: -0.1 }; }
+    return mix({ lean: 0.3, aN: 1.6, aF: 1.6 }, home, ease(Math.min(1, (t - a1) / Math.max(1, m.total - a1))));
+  }
+  if (id === 'side') {
+    const a0 = m.hits[0].on[0], sgn = f.vz >= 0 ? 1 : -1;
+    if (t < a0) { const s = Math.sin(t * 2.2); return over(home, { roll: 0.35 * sgn, lN: 0.6 * s, lF: -0.6 * s, by: 0.03 * Math.abs(s), aF: 1.0 }); }
+    return mix({ aF: 1.9, lean: 0.35, spin: 0.3 }, home, ease(Math.min(1, (t - a0 - 3) / Math.max(1, m.total - a0 - 3))));
+  }
+  if (id === 'dig') {
+    const a = m.wear.at;
+    if (t < a) { const s = Math.sin(t * 1.4); return { lean: 0.7, bend: 0.35, head: 0.5, sq: -0.15, by: -0.04, aN: 0.6 + 0.6 * s, aF: 0.6 - 0.6 * s, aNz: 0.2, aFz: 0.2 }; }
+    return mix(over(tuck, { sq: 0.1, head: -0.2 }), home, ease(Math.min(1, (t - a) / Math.max(1, m.total - a))));
+  }
+  if (id === 'tide') {
+    const s = Math.sin(clock * 30) * 0.08, end = m.wear.at;
+    const call = { aN: 2.7 + s, aF: 2.9 - s, aNz: 0.5, aFz: 0.5, head: -0.45, lean: -0.2, bend: -0.15, sq: 0.1 };
+    if (t < 10) return mix(home, call, ease(t / 10));
+    if (t < end - 4) return call;
+    if (t < end + 4) return mix(call, tuck, (t - end + 4) / 8);
+    return mix(tuck, home, ease(Math.min(1, (t - end - 4) / Math.max(1, m.total - end - 4))));
+  }
+  if (id === 'wear') {
+    const s = Math.sin(t * 1.5);
+    if (t < 8) return mix(home, { lean: -0.4, sq: -0.2, head: 0.2 }, t / 8);
+    if (t < 15) return over(tuck, { roll: 0.2 * s, spin: 0.15 * s });
+    return mix(tuck, home, Math.min(1, (t - 15) / Math.max(1, m.total - 15)));
+  }
+  return null;
+}
+
 function attackPose(f, m, t, clock) {
   const id = m.pose || m.id;
   if (f.ch === 'panda') { const p = pandaPose(f, m, id, t, clock); if (p) return p; }
+  if (f.ch === 'goose') { const p = goosePose(f, m, id, t, clock); if (p) return p; }
+  if (f.ch === 'crab') { const p = crabPose(f, m, id, t, clock); if (p) return p; }
   // 系統招和幾個整段在滾、在鑽的必殺技另外算
   if (id === 'roll' || id === 'rollB' || id === 'gcRoll') {
     const k = Math.min(1, t / (m.total * 0.65));
@@ -749,9 +923,22 @@ export function applyPose(model, p) {
   }
   J.upper.rotation.x = p.bend;
   J.head.rotation.set(p.head, p.hy, p.hr, 'YXZ');
-  J.aN.rotation.set(-p.aN, 0, -p.aNz);
-  J.aF.rotation.set(-p.aF, 0, p.aFz);
+  if (model.wing) {   // 翅膀（鵝霸）：張開＝往後往上翻成 V，側面才看得到；往兩側攤平的話從斜上方看只剩一圈描邊
+    const k = model.wing;
+    J.aN.rotation.set(-p.aN + k * p.aNz, 0, -0.3 * p.aNz);
+    J.aF.rotation.set(-p.aF + k * p.aFz, 0, 0.3 * p.aFz);
+  } else {
+    J.aN.rotation.set(-p.aN, 0, -p.aNz);
+    J.aF.rotation.set(-p.aF, 0, p.aFz);
+  }
   if (J.lN) J.lN.rotation.x = -p.lN;
   if (J.lF) J.lF.rotation.x = -p.lF;
   J.tail.rotation.set(-p.tail, p.wag, 0);
+  if (model.neck) {                                   // 鵝霸的脖子：往前放倒、拉長，頭轉回來嘴朝前；jw 張嘴
+    const N = model.neck, k = p.nk || 0, L = 1 + 0.95 * Math.max(0, k);
+    N.j.rotation.x = N.rx0 + 1.2 * k;
+    N.len.scale.y = L; N.head.position.y = N.y0 * L;
+    J.head.rotation.x = p.head - 1.0 * k;
+    N.jaw.rotation.x = 0.7 * (p.jw || 0);
+  }
 }

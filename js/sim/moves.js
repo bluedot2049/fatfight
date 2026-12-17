@@ -5,7 +5,7 @@
 import { MAG_L, MAG_H } from './const.js';
 
 // 一招的欄位（幀從 0 數）：
-//   total 全長；kind 'n' 普通技 'sp' 必殺 'su' 超必殺 'sys' 系統；air 空中招（落地就結束）；hurt 自訂受擊框 [x0,y0,x1,y1]（x 往前為正、y 從腳底算）
+//   total 全長；kind 'n' 普通技 'sp' 必殺 'su' 超必殺 'sys' 系統；air 空中招（落地就結束）；hurt 自訂受擊框 [x0,y0,x1,y1]（x 往前為正、y 從腳底算）；neck n＝伸脖子的招，每一下出手前一幀到打完 n 幀，那一下的攻擊框（扣掉嘴尖）也是受擊框（鵝霸）
 //   hits  [{ on:[起,迄], box, zr 前後打得到多遠, dmg, fall 倒值（累積到 40 頭暈、60 倒地）, bdef 打在防禦上累積多少（60 破防）,
 //           hs 受擊硬直, stop 頓格, dvx dvy 倒地時往後、往上飛多快, kd 一定打倒 }]
 //   vx    [[從第幾幀, 往前速度], …]；stick 1＝打到人之後不再往前（角色會互相穿過，衝刺連打要停在對方面前）；zm 出招中按上下還能前後移動多快；jump [第幾幀起跳, 往前速度, 往上速度]＋land 打中時落地硬直、landW 揮空或被擋的落地硬直
@@ -80,7 +80,7 @@ import { MAG_L, MAG_H } from './const.js';
 //         hide { cd }＝好了的時候挨的下一下不扣血（硬直、倒值照算；抓投吃不掉），破了之後 cd 幀沒挨打才長回來（冷卻中挨打重算；鼻象）
 //         fat { cd, push, stun, stop, ax, ay }＝好了的時候出招中（起手到最後一下判定、丟出東西那幀，收招不算）被打不停招、血照扣，近身打的人被彈回去（地上滑 push、stun 幀不能動；空中照 ax ay 彈飛），之後 cd 幀沒挨打才好（冷卻中挨打重算；海牛）
 //         ember { max }＝回魔照扣掉的血加快，沒血時 max（百分比），取代大家共用的「剩三分之一血回得快」（企鵝）
-//         zoom { per, max, drop }＝打中一下（被擋不算）跑速多 per ‰、最多 max，每 drop 幀掉 1（臘腸狗）
+//         zoom { per, max, hold, drop, dm }＝打中一下（被擋不算）興奮多 per ‰、最多 max：跑速多這麼多‰、傷害多 dm％ 倍；打中後 hold 幀不掉，之後每 drop 幀掉 1（臘腸狗）
 //   hits 的 who 'air'＝只打空中的（會飛的浮著也算）、'gnd'＝只打地上的；同一招上下分開算（鼻象號角：上面打下來、腳下站不穩）
 //   胖鼠牙衝的頂點追加（使用者 2026-11-27）：
 //   fork  { f, d, def }：往上衝到頂點停住（hang）的時候，起跳後按過的攻（還沒用掉的）就換成追加那招：按著前（2026-11-27 手機按下太難改的；按下、蹲也還算）換 d、其他換 f；
@@ -111,6 +111,18 @@ import { MAG_L, MAG_H } from './const.js';
 //   branch { on, A, J, S }＝出招 on 幀之間按攻、跳、蹲就換成那招（醉八仙的分岔，揮空也接得下去）
 //   fin 1＝終結技（畫面用，sim 不看）：出招那一下地上亮出打得到的範圍、打中出「終結」字卡和收招聲（竹僧每一層的收尾）
 //   被動 lazy { mul }＝坐著、躺著魔力回 mul 倍（竹僧懶）
+//   鵝霸（2026-12-17）：
+//   glide { at, max, fall, vx, zm }＝在空中到 at 幀還按著跳，停在這幀滑翔最多 max 幀：每幀最多往下 fall、往前 vx、按上下往前後 zm；放開或滑完才往下走（展翅撲）
+//   drop 的 miss＝r 內沒有敵人時往前撲多遠（沒寫 1800）
+//   flock { at, gap, lanes, back, v, y, w, h, dmg, fall }＝從 at 幀起每 gap 幀從背後 back 遠放一隻鵝（穿人、每人打一次），前後照 lanes 一條一條錯開，往前 v 衝過全場（鵝群過境）
+//   hits 的 scare 1＝打中（沒打倒的話）被打的人轉過去背對出手的人（嘎嘎威嚇；背對就擋不到，要按方向轉回來）
+//   被動 grudge { t, dmg, run }＝最後一個打到我的人記仇 t 幀（f.pv＝他的編號＋1、f.pt＝還剩幾幀）：打他傷害 dmg%、朝他跑多 run‰（他再打我重算，換人打就改記）
+//   螺蟹（寄居蟹，殼的規則在 shell.js）：
+//   必殺表的 bare＝光溜溜的時候這個指令換成 extra 的那招（亂剪、橫行、挖殼）
+//   shut  [起,迄]：縮在殼裡，前後挨的打都打在殼上（不扣血、不停招；殼打破了照破殼算）。沒寫的時候只有背後來的打在殼上
+//   eject { at, vx, vy }：at 幀把身上的殼當重物丟出去（殼剩多少跟著，落地留著，誰都撿得起來），自己變光溜溜
+//   wear  { at, k }：at 幀套上一個全新的 k 殼（挖殼、超必殺最後那顆）
+//   side  [[從第幾幀, 每幀往前後多快], …]：往前後橫著閃（按上下選邊，沒按往場中間）
 //   武器（items.js）：
 //   wpn 1＝打中會磨損手上的武器；edge 1＝打擊框的左右從身體邊緣量（chars/index.js 照角色的 w 往前推，胖的瘦的拿同一把一樣長）
 
@@ -149,7 +161,14 @@ function tune(m) {
   if (m.branch) m.branch = { ...m.branch, on: R(m.branch.on) };
   if (m.link) m.link = { ...m.link, at: T(m.link.at) };
   if (m.drop) m.drop = { ...m.drop, at: T(m.drop.at) };
+  if (m.neck) m.neck = T(m.neck);
+  if (m.glide) m.glide = { ...m.glide, at: T(m.glide.at), max: T(m.glide.max), vx: JUMP_X(m.glide.vx), zm: ZM(m.glide.zm) };
+  if (m.flock) { const F = m.flock; m.flock = { ...F, ts: F.lanes.map((_, j) => T(F.at + F.gap * j)), v: PROJ_V(F.v), w: F.w + BOX_P, h: F.h + BOX_P }; }
   if (m.keep) m.keep = { ...m.keep, at: T(m.keep.at), to: T(m.keep.to) };
+  if (m.shut) m.shut = R(m.shut);
+  if (m.eject) m.eject = { ...m.eject, at: T(m.eject.at), vx: PROJ_V(m.eject.vx) };
+  if (m.wear) m.wear = { ...m.wear, at: T(m.wear.at) };
+  if (m.side) m.side = m.side.map(([t, v]) => [T(t), ZM(v)]);
   if (m.aim) m.aim = [ZM(m.aim[0]), m.aim[1]];
   if (m.hang) m.hang = T(m.hang);
   if (m.mash) m.mash = { ...m.mash, at: T(m.mash.at), to: T(m.mash.to) };

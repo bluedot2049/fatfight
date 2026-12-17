@@ -6,6 +6,7 @@ import sea from './sea.js';
 import tunnel from './tunnel.js';
 import forest from './forest.js';
 import moon from './moon.js';
+import { BOSSES } from './bosses.js';
 
-export const QUESTS = { sea, tunnel, forest, moon };
+export const QUESTS = { sea, tunnel, forest, moon, ...BOSSES };   // 單挑頭目（bosses.js，duel 1）也放這裡，畫面照 S.quest 找場景；ORDER 只排闖關
 export const ORDER = ['sea', 'tunnel', 'forest', 'moon'];

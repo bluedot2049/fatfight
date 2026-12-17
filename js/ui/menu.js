@@ -150,7 +150,7 @@ export class Menu {
 }
 
 const STAT1 = ['力', '距', '速'];
-const MODE = { local: '本機雙人', train: '練習', online: '線上對戰', cpu: '對電腦', quest: '闖關' };
+const MODE = { local: '本機雙人', train: '練習', online: '線上對戰', cpu: '對電腦', quest: '闖關', boss: '單挑頭目' };
 const pad2 = (n) => String(n).padStart(3, '0');
 
 // 一張卡：深色卡身＋金框 → 上面名字牌（屬性寶石）、等級星 → 畫框（寶石色的底＋魔法陣）→ 羊皮紙說明欄（種族、一句話、三項能力、編號）。
@@ -216,7 +216,7 @@ const swatch = (id) => { const e = Object.entries(ALT[id] || {})[0]; return e ||
 export function selectScreen({ mode, side = 0, coop = false, done, back, onPick, onHover }) {
   const G = hexCells(), cells = G.cells, RAND = cells.length - 1;
   const st = { cur: [0, Math.min(1, ROSTER.length - 1)], ok: [false, false], col: [0, 0], step: 0 };
-  const one = mode === 'quest';                          // 只選自己（闖關）
+  const one = mode === 'quest' || mode === 'boss';     // 只選自己（闖關、單挑頭目）
   const solo = mode === 'train' || mode === 'cpu' || one;   // 一個人選：先選自己、再選對手（one 就只選自己）
   const who = (p) => (solo && p === 1 ? (mode === 'cpu' ? '電腦' : '木樁') : `${p + 1}P`);
   const show1 = () => !one && !(solo && st.step === 0);       // 2P 那邊翻開了沒
