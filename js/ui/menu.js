@@ -242,12 +242,31 @@ export function selectScreen({ mode, side = 0, coop = false, done, back, onPick,
     const cols = a ? `<div class="cols">${sw(0, a, '本色', 'A')}${sw(1, b, '換色', 'D')}${metalOpen(c.id) ? sw(2, '#8d9aa8', '鋼', 'S') : ''}</div>` : '<div class="cols"></div>';
     return `${poem}${card}<div class="sfoot">${cols}<b class="state"></b></div>`;
   };
-  const done2 = () => setTimeout(() => done(idOf(0), idOf(1), [colOf(0), colOf(1)]), 900);
+  // 兩邊都好了等一下才開：中間有人反悔（線上對方的取消晚到）就不開，再按好重算
+  let doneT = 0;
+  const done2 = () => { clearTimeout(doneT); doneT = setTimeout(() => { if (st.ok[0] && st.ok[1]) done(idOf(0), idOf(1), [colOf(0), colOf(1)]); }, 900); };
   // 誰在動：線上是自己那邊、一個人選看輪到哪邊、本機兩人看按鍵是誰的
   const mover = (p) => (mode === 'online' ? side : solo ? st.step : p);
+  // 反悔（按跳、點返回）：自己按好了、對方還沒好 → 取消自己那隻回到選擇中；兩邊都好了就來不及。
+  // 一個人選的在選對手那步退回選自己。p 沒給（點返回鈕）＝按好的那一邊。有退回去回傳 true，沒有的話返回＝離開選角
+  const canUndo = (p) => {
+    if (st.ok[0] && st.ok[1]) return -1;
+    if (solo) return st.step === 1 ? 0 : -1;
+    const w = mode === 'online' ? side : p ?? (st.ok[0] ? 0 : 1);
+    return st.ok[w] ? w : -1;
+  };
+  const undo = (p) => {
+    const w = canUndo(p);
+    if (w < 0) return false;
+    if (solo) st.step = 0;
+    st.ok[w] = false;
+    if (!solo) onPick?.(idOf(w) || '?', false, st.col[w]);
+    scr.hover(); scr.refresh();
+    return true;
+  };
   const scr = {
     cls: 'select',
-    back,
+    back: () => { if (!undo()) back(); },
     html: () => `<div class="sel-bg"><div class="bigc">${magicCircle({ seed: 'table', runes: 24, star: 6 })}</div></div>
       <div class="fit9">
         <div class="sel-h">${gt('選角色', { sw: 0.05, k: 0.06 })}<small>${coop ? '線上闖關' : MODE[mode]}<span class="hint"></span></small></div>
@@ -286,7 +305,8 @@ export function selectScreen({ mode, side = 0, coop = false, done, back, onPick,
       root.querySelector('.ring.r1').classList.toggle('both', st.cur[0] === st.cur[1] && show1());
       root.querySelectorAll('.hx').forEach((el, i) => el.classList.toggle('on', st.cur[0] === i || (show1() && st.cur[1] === i)));
       root.querySelector('.vsbox').style.visibility = one ? 'hidden' : '';
-      root.querySelector('.hint').textContent = '　・　' + (solo ? (st.step ? (mode === 'cpu' ? '選對手' : '選練習對手') : '選自己的角色') : mode === 'online' ? (st.ok[1 - side] ? '對方好了' : '等對方選') : '兩個人各選一隻') + (device.touch ? '・點色票確定' : '');
+      root.querySelector('.hint').textContent = '　・　' + (solo ? (st.step ? (mode === 'cpu' ? '選對手' : '選練習對手') : '選自己的角色') : mode === 'online' ? (st.ok[1 - side] ? '對方好了' : '等對方選') : '兩個人各選一隻') + (device.touch ? '・點色票確定' : '')
+        + (!solo && canUndo() >= 0 ? `・${device.touch ? '點返回' : keyName(KEYMAP[mode === 'local' ? canUndo() : 0].J[0]) + ' '}取消` : '');
     },
     hover() { onHover?.(idOf(0), idOf(1)); },
     // 點的：格子＝游標移過去，再點同一格＝確定（本色）；色票＝用那套色確定
@@ -328,8 +348,8 @@ export function selectScreen({ mode, side = 0, coop = false, done, back, onPick,
     onKey(nav, p, code) {
       if (nav === 'back') {
         play('back');
-        if (solo && st.step === 1 && !st.ok[1]) { st.step = 0; st.ok[0] = false; scr.refresh(); return; }
-        back(); return;
+        if (!undo(mode === 'local' ? p : undefined)) back();
+        return;
       }
       if (!nav) { const q = [0, 1].find((k) => KEYMAP[k].D.includes(code) || KEYMAP[k].S.includes(code)); if (q === undefined) return; nav = KEYMAP[q].S.includes(code) ? 'metal' : 'alt'; p = q; }   // 防＝換色確定、蹲＝鋼色確定（開了的才有）
       if ((mode === 'online' || solo) && p !== 0) return;            // 線上、一個人選只用 P1 的鍵

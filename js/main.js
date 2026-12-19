@@ -71,8 +71,9 @@ const G = {
 // 煉金畫廊地下室的機台（?cab=1）：畫廊把這一頁開成全畫面的 iframe，走開、按「離開機台」就收回去。
 // 站在機台前的每一台都在背景開一間不上大廳的房間等人，房間碼告訴畫廊，畫廊轉給站到另一邊的人，他開 ?cab=1&room=房間碼 直接進來。
 // 跟畫廊說的話：ready 讀好了、room 現在等人的房間碼（null＝在跟人打或開不了房）、alive 玩家有在按（畫廊才不當掛機）、exit 要離開
-// 闖關先收起來（首頁、線上房間都不出現）；程式留著，網址加 ?questmenu 叫回來、?quest=角色 直接進
+// 闖關先收起來（首頁不出現）；程式留著，網址加 ?questmenu 叫回來、?quest=角色 直接進。線上房間照常可以選闖關
 const QUEST_ON = qs.has('questmenu');
+const ROOM_QUEST = true;
 const CAB = qs.has('cab') && window.parent !== window;
 const CAB_TO = (() => { try { return new URL(document.referrer).origin; } catch { return '*'; } })();
 const cabSay = (m) => { if (CAB) window.parent.postMessage({ fatfight: 1, ...m }, CAB_TO); };
@@ -814,13 +815,13 @@ function toRoom(send) {
       const other = host ? n1 : n0;
       const role = G.room.away ? `${greet ? greet + '<br>' : ''}${other}在打電腦，馬上過來`
         : host ? (greet ? `${greet}・選要玩什麼` : '你是房主，選要玩什麼')
-        : `${greet ? greet + '<br>' : ''}等房主選${QUEST_ON ? `・闖關從${stageName(G.room.stage)}開始` : ''}`;
+        : `${greet ? greet + '<br>' : ''}等房主選${ROOM_QUEST ? `・闖關從${stageName(G.room.stage)}開始` : ''}`;
       const rtt = Math.round(G.net?.rtt || 0);
       return `${role}<br>${n0}（房主）・${n1}<br>房間碼 ${G.room.code}・${G.net?.kind || ''}・${rtt}ms${rtt > 150 ? '・有點遠，可能會卡' : ''}`;
     },
     items: host
       ? [{ label: '對戰', desc: '一對一', on: () => pick('fight') },
-        ...(QUEST_ON ? [{ label: '闖關', lv: 'main', desc: '兩人一隊', value: () => stageName(G.room.stage), on: () => pick('quest'), cycle }] : []),
+        ...(ROOM_QUEST ? [{ label: '闖關', lv: 'main', desc: '兩人一隊', value: () => stageName(G.room.stage), on: () => pick('quest'), cycle }] : []),
         { label: '離開', on: toTitle }]
       : [{ label: '離開', on: toTitle }],
     back: toTitle,
