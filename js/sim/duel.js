@@ -21,11 +21,18 @@ const STUN = new Set(['hit', 'dizzy', 'parried', 'block', 'grabbed']);
 
 // questStep 每幀（world 之後）叫：hp0 是這幀之前每個人的血。world 之前另外叫 coop.js 的 coopPre（丟隊友）
 export function duelStep(S, Q, hp0) {
-  const f = S.p[S.boss];
+  let f = S.p[S.boss];
+  if (f && f.hp <= 0 && f.pack) {                     // 一起上的（拼裝巨像的兩隻手）：倒了一隻，另一隻接著當頭目（盯人、夾擊、鏡頭看它）
+    const o = S.p.find((g) => g.pack && g.team === f.team && g.hp > 0);
+    if (o) { S.boss = o.i; f = o; }
+  }
   coopPost(S, f, hp0);                                // 兩個人打：丟隊友撞人、盯人、夾擊（coop.js）
+  for (const g of S.p) {                              // 頭目照套路出招，不看魔力；霸體量表每隻各算
+    if (g.team === 0 || g.hp <= 0 || !CHARS[g.ch].boss) continue;
+    g.mp = MP;
+    poise(S, g, hp0[g.i]);
+  }
   if (!f || f.hp <= 0) return;
-  f.mp = MP;                                          // 頭目照套路出招，不看魔力
-  poise(S, f, hp0[f.i]);
   if (f.rage === 2 && !S.dph) {                       // 第二階段：場地機關換掉（鐵錨號：抽水口全開＝洋流）
     S.dph = 1;
     if (Q.boss.rageTraps) placeTraps(S, { lo: S.lo, traps: Q.boss.rageTraps });

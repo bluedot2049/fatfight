@@ -30,6 +30,9 @@ import { ITEMS } from '../sim/items.js';
 import { InkLines } from './inkline.js';
 import { SuperShow } from './super.js';
 import { ShellRain } from './shellrain.js';
+import { torpedoMesh, sawMesh, treeMesh } from './models-boss.js';
+import { ColossusView } from './colossus.js';
+import { metalize, blink as bulbBlink } from './metal.js';
 
 const ROCK = '#8a5a2e';   // 地裂噴出來的碎石
 const SAND = '#c9a66b', SEA = '#7fd0ff', FOAM = '#e8fbff', CONCH = '#f3bd98';   // 螺蟹：沙、海水、浪花、海螺殼
@@ -92,6 +95,7 @@ export class View {
     this.rain.prime();
     this.clouds = [];                                    // 蘑菇雲（nuke.js）
     this.items = new ItemView(this.scene);
+    this.colossus = new ColossusView(this.scene);   // 最終關拼裝巨像的機身和手臂
     this.traps = new TrapView(this.scene);   // 闖關的場地機關（甲板炮、洋流）
     this.fighters = [];
     this.projs = new Map();
@@ -167,7 +171,7 @@ export class View {
     }
     S.p.forEach((p, i) => {
       const m = markOf(S, p), alt = isAlt(S, p);
-      const key = p.ch + (p.mini ? '*' : '') + (alt ? '~' : '') + (m ? m.c + m.label : '');   // 換色、腳下標記不同也重建
+      const key = p.ch + (p.mini ? '*' : '') + (p.metal || p.col === 2 ? '#' : '') + (alt ? '~' : '') + (m ? m.c + m.label : '');   // 換色、腳下標記不同也重建
       const v = this.fighters[i];
       if (v && v.key === key) return;
       if (v) this.drop(v);
@@ -178,13 +182,14 @@ export class View {
   // 修羅護法身的殘影不收：那支著色器只有它用，收了下一隻熊放大招要重編
   drop(f) {
     if (f.ghost) this.scene.remove(f.ghost.m.root, f.ghost.d.root);
-    for (const o of [f.model.root, f.shadow, f.beam, ...f.stars, f.mark?.arc, f.mark?.lab, f.lane?.m, f.palm, f.grudge]) if (o) { this.scene.remove(o); release(o); }
+    for (const o of [f.model.root, f.shadow, f.beam, ...f.stars, f.mark?.arc, f.mark?.lab, f.lane?.m, f.palm, f.grudge, f.cable, f.hookTip, f.tree, f.lsr, f.lsrCore, f.lsrDrop, f.lensGlow, f.magW]) if (o) { this.scene.remove(o); release(o); }
   }
   make(p, key, mk, alt) {
     const model = BUILD[p.ch]();
     stanceProps(model, stanceOf(p.ch).base);          // 站姿帶的苦無、烏鴉（材質下面一起複製，打中一起閃白）
-    if (p.mini && !CHARS[p.ch].npc) shade(model.root);
-    else if (alt) recolor(model.root, p.ch);             // 同角色的第二隻：第二套色   // 拿可選角色當雜兵才壓成影子色；專門的雜兵（npc）照本來的顏色
+    const bulb = p.metal || p.col === 2 ? metalize(model) : null;   // 最終關「機械版的你」、打完最終關解鎖的鋼色（選角色票 col 2）：整隻鍍成鋼、頭頂天線
+    if (!bulb && p.mini && !CHARS[p.ch].npc) shade(model.root);
+    else if (alt && !bulb) recolor(model.root, p.ch);             // 同角色的第二隻：第二套色   // 拿可選角色當雜兵才壓成影子色；專門的雜兵（npc）照本來的顏色
     // 每隻自己一份材質（打中整隻閃白用；共用的話同色的別人也會跟著閃）
     const own = new Map();                               // 同一份材質複製一次就好（合併過的網格一隻只有一兩種）
     model.root.traverse((o) => { if (o.isMesh && o.material?.isMeshToonMaterial) { if (!own.has(o.material)) own.set(o.material, owned(o.material.clone())); o.material = own.get(o.material); } });
@@ -204,7 +209,7 @@ export class View {
     if (mark) this.scene.add(mark.arc, ...(mark.lab ? [mark.lab] : []));
     const lane = laneMark(CHARS[p.ch].w);             // 對到玩家那條線時腳下亮一圈
     this.scene.add(lane.m);
-    return { key, ch: p.ch, model, shadow, beam, stars, mark, lane, pose: { ...ZERO }, jig: { x: 0, v: 0 }, flash: 0, px: p.x, mats, white: 0, whiteNow: 0, fxT: 0, hand };
+    return { key, ch: p.ch, model, shadow, beam, stars, mark, lane, pose: { ...ZERO }, jig: { x: 0, v: 0 }, flash: 0, px: p.x, mats, white: 0, whiteNow: 0, fxT: 0, hand, bulb };
   }
 
   // 對戰是競技場，闖關照關卡表的場景
@@ -240,6 +245,7 @@ export class View {
     if (this.seen.size > 600) this.seen = new Set([...this.seen].slice(-200));
 
     S.p.forEach((p, i) => this.updateFighter(S, p, this.fighters[i]));
+    this.colossus.update(S, this.fighters, this.clock, dt, this.fx);
     this.updateProjectiles(S);
     this.duelMark(S);
     this.items.update(S, this.fighters, this.clock, dt, this.fx);
@@ -274,6 +280,7 @@ export class View {
     this.show.event(S, e);
     switch (e.k) {
       case 'round': case 'stage': for (const f of this.fighters) if (f?.mark) f.mark.t = 2.4; break;   // 每回合、每關開頭腳前再浮一次 1P 2P
+      case 'cockpit': this.colossus.crack(e, this.fx); this.shake = Math.max(this.shake, 0.35); break;   // 最終關：駕駛艙打破，機械版的你跳出來
       case 'hit': {
         const x = e.x * U, y = e.y * U, c = col(e.s), su = e.kind === 'su';
         if (e.armor) {                                   // 打在打不動的身上（機器人）：一小撮冷白的火花，對方不閃白、不抖，看得出這拳沒用
@@ -737,6 +744,7 @@ export class View {
 
   updateFighter(S, p, v) {
     const C = CHARS[p.ch];
+    if (v.bulb) bulbBlink(v.bulb, this.clock, p.i, p.hp > 0);
     const en = entryAt(S);
     const target = poseOf(en && en.i === p.i ? { ...p, act: 'entry', t: en.k } : p, this.clock);
     // 出招和被打要乾脆，直接套；其他狀態稍微緩一下，換狀態不會一跳
@@ -871,9 +879,17 @@ export class View {
     this.pandaFx(S, p, v, m, C);
     this.gooseFx(S, p, v, m, C);
     this.crabFx(S, p, v, m, C);
+    if (p.ch === 'lumber') this.lumberFx(S, p, v, m);
+    if (p.ch === 'press' || p.ch === 'gpiston') this.pressFx(S, p, v, m);
     this.stanceFx(p, v);
     // 海獅鼻子上的球：頂出去之後到收招前不在鼻子上
     if (v.model.ball) v.model.ball.visible = !(m && m.proj && p.t >= m.proj.at);
+    if (v.model.bit) v.model.bit.rotation.y += m && (m.id === 'drill' || m.id === 'tbm' || m.id === 'dig' || m.id === 'drillup' || m.id === 'A3' || m.id === 'rift') ? 0.85 : 0.12;   // 鑽岩號、巨像鑽頭手的鑽頭
+    if (v.model.blade && p.ch === 'gsaw') {           // 巨像圓鋸手的鋸片：出鋸的招轉得飛快、冒火星
+      const fast = m && (m.id === 'saws' || m.id === 'blades');
+      v.model.blade.rotation.x += fast ? 0.9 : 0.15;
+      if (fast && v.fxT % 3 === 0) { v.model.root.updateMatrixWorld(true); const w = v.model.blade.localToWorld(LTGT.set(0, -0.45, 0)); this.fx.speck(w.x, w.y, '#ffe9a0', 1.6, p.z * U + 0.2, 7, 0.7); }
+    }
     if (v.model.prop) v.model.prop.rotation.z += m && (m.id === 'spin' || m.id === 'maelstrom') ? 0.9 : p.act === 'walk' ? 0.25 : 0.08;   // 鐵錨號背上的螺旋槳
   }
 
@@ -902,7 +918,7 @@ export class View {
       if (q.t % 5 === 0) this.fx.trail(q.x * U - Math.sign(q.vx) * 0.35, q.y * U, c, 0.9, q.z * U, 0.1);
       if (q.t % 9 === 0) this.fx.bolts(q.x * U, q.y * U, ball ? m.userData.pop : '#bfeaff', 1, 0.4, q.z * U, 0.1);
     }
-    for (const [id, m] of this.projs) if (!live.has(id)) { this.scene.remove(m); release(m); this.projs.delete(id); if (!m.userData.gr) this.fx.pop(m.position.x, m.position.y, m.userData.pop, m.position.z); }
+    for (const [id, m] of this.projs) if (!live.has(id)) { this.scene.remove(m); release(m); this.projs.delete(id); if (!m.userData.gr) this.fx.pop(m.position.x, m.position.y, m.userData.pop, m.position.z); if (m.userData.boom) this.torpBoom(m.position); }
   }
   // 企鵝的火：著火的人身上冒火；吐火從嘴尖斜斜往前燒到地上（照 az 往前後擺）；火衝天身前噴火；地獄之門的門
   fireFx(S, p, v, m, C) {
@@ -1079,7 +1095,7 @@ export class View {
   lookProj(S, q, m) {
     const x = q.x * U, y = q.y * U, z = q.z * U;
     if (!m) {
-      m = q.look === 'kunai' ? kunaiMesh() : q.look === 'crow' ? crowMesh() : q.look === 'banana' ? bananaMesh() : q.look === 'leaf' ? leafMesh() : q.look === 'goose' ? flockMesh() : fireballMesh();
+      m = q.look === 'kunai' ? kunaiMesh() : q.look === 'crow' ? crowMesh() : q.look === 'banana' ? bananaMesh() : q.look === 'leaf' ? leafMesh() : q.look === 'goose' ? flockMesh() : q.look === 'torpedo' ? torpedoMesh() : q.look === 'saw' ? sawMesh() : fireballMesh();
       m.userData.gr = 1;                                 // 消失的時候不冒泡泡
       this.projs.set(q.id, m); this.scene.add(m);
     }
@@ -1095,6 +1111,23 @@ export class View {
         if (q.fast && q.t % 2 === 0) this.fx.trail(x - Math.sign(q.vx || 1) * 0.15, y, '#a6f03c', 0.9, z, 0.08);
         else if (q.t % 4 === 0) this.fx.speck(x, y, '#e4e83a', 0.4, z, 0);
       }
+      return;
+    }
+    if (q.look === 'saw') {                              // 伐木號的圓鋸：平躺著飛快地轉，偶爾甩出一點火星
+      m.rotation.y -= 0.7;
+      m.scale.setScalar(1.15);
+      if (q.t % 4 === 0) this.fx.speck(x, y, Math.random() < 0.5 ? '#ffe9a0' : '#ffffff', 1.2, z, 6, 0.6);
+      return;
+    }
+    if (q.look === 'torpedo') {                          // 鐵錨號的魚雷：頭朝飛的方向、尾巴的螺旋槳轉、後面拖一串泡泡，一點點上下晃；沒了的時候炸一團
+      const dir = Math.sign(q.vx) || 1;
+      m.scale.set(dir * 1.25, 1.25, 1.25);
+      m.position.y = y + 0.03 * Math.sin(this.clock * 9 + q.id);
+      m.rotation.x += 0.12 * dir;
+      m.userData.prop.rotation.x += 0.9;
+      m.userData.boom = 1;
+      if (q.t % 2 === 0) this.fx.speck(x - dir * 0.75, y + (Math.random() - 0.5) * 0.1, Math.random() < 0.5 ? '#ffffff' : '#bfefff', 0.5, z, -2, 0.4);
+      if (q.t % 6 === 0) this.fx.trail(x - dir * 0.72, y, '#bfefff', 0.7, z, 0.06);
       return;
     }
     if (q.look === 'goose') {                            // 鵝群過境：兩隻鵝伸長脖子、翅膀半張往前衝，一顛一顛、揚塵
@@ -1519,6 +1552,142 @@ export class View {
     this.markRing.scale.set(s, s, 1);
     this.markRing.material.opacity = 0.75 + 0.25 * Math.sin(this.clock * 9);
   }
+  // 伐木號：近手的圓鋸一直轉（出鋸的招轉得飛快、冒火星）、背上煙囪冒煙；鋼索抓的時候從遠手拉一條鋼索到鉤爪（抓到人就連到那個人）；
+  // 伐倒：身前一棵大樹先立著、鋸完整棵往面前倒下去，砸地揚一長條土，之後沉下去
+  lumberFx(S, p, v, m) {
+    const M = v.model, id = m && m.id;
+    const fast = id === 'saws' || id === 'timber' || id === 'sawup' || id === 'A3' || id === 'blades';
+    if (M.blade) M.blade.rotation.x += fast ? 0.9 : 0.15;
+    M.root.updateMatrixWorld(true);
+    if (fast && v.fxT % 3 === 0) { const w = M.blade.localToWorld(LTGT.set(0, -0.3, 0.1)); this.fx.speck(w.x, w.y, '#ffe9a0', 1.6, p.z * U + 0.2, 7, 0.7); }
+    if (v.fxT % 9 === 0) { const w = M.J.tail.localToWorld(LTGT.set(0, 0.8, 0)); this.fx.speck(w.x, w.y, '#5a5550', 0.4, w.z, -1.6, 1.8); }
+    // 鋼索
+    let tip = null;
+    if (id === 'hook') {
+      const h = m.hits[0], k = ramp(p.t, h.on[0], h.on[1], 6);
+      if (k > 0) tip = LDIR.set((p.x + p.face * (180 + (h.box[2] - 180) * k)) * U, ((h.box[1] + h.box[3]) >> 1) * U, p.z * U);
+    } else if (id === 'hookT' && p.t < m.grip.at + 2 && S.p[p.hold]) {
+      const o = S.p[p.hold];
+      tip = LDIR.set(o.x * U, (o.y + (CHARS[o.ch].h >> 1)) * U, o.z * U);
+    }
+    if (!v.cable) {
+      v.cable = new THREE.Mesh(owned(new THREE.CylinderGeometry(0.022, 0.022, 1, 6)), owned(new THREE.MeshBasicMaterial({ color: '#2a2622' })));
+      v.hookTip = new THREE.Mesh(owned(new THREE.ConeGeometry(0.09, 0.22, 6)), owned(new THREE.MeshBasicMaterial({ color: '#4a4f55' })));
+      this.scene.add(v.cable, v.hookTip);
+    }
+    v.cable.visible = v.hookTip.visible = !!tip;
+    if (tip) {
+      const a = M.J.aF.localToWorld(PALM.set(0.02, -0.7, 0.05));
+      a.z = p.z * U;
+      const d = TKD.subVectors(tip, a), L = d.length();
+      v.cable.position.copy(a).addScaledVector(d, 0.5);
+      v.cable.scale.set(1, Math.max(0.01, L), 1);
+      v.cable.quaternion.setFromUnitVectors(LZ.set(0, 1, 0), d.normalize());
+      v.hookTip.position.copy(tip); v.hookTip.quaternion.copy(v.cable.quaternion);
+      LZ.set(0, 0, 1);
+    }
+    // 大樹
+    const on = id === 'timber';
+    if (on && !v.tree) { v.tree = treeMesh(); this.scene.add(v.tree); }
+    if (v.tree) v.tree.visible = on;
+    if (on) {
+      const at = m.hits[0].on[0], t = p.t;
+      if (t <= 1 || v.treeF === undefined) { v.treeF = p.face; v.treeX = p.x * U + p.face * 0.55; v.treeZ = p.z * U - 0.15; v.treeDown = 0; }
+      const k = t < 18 ? 0 : t < at ? ((t - 18) / (at - 18)) ** 2 : 1;
+      const wob = t < 18 ? 0.04 * Math.sin(t * 1.3) : 0;
+      v.tree.position.set(v.treeX, t > at + 20 ? -(t - at - 20) * 0.05 : 0, v.treeZ);
+      v.tree.rotation.set(0, 0, -v.treeF * (k * Math.PI / 2 * 0.97 + wob));
+      if (t >= at && !v.treeDown) {
+        v.treeDown = 1;
+        for (let i = 0; i < 14; i++) this.fx.dust(v.treeX + v.treeF * (0.6 + i * 0.45), 0, 3, null, v.treeZ);
+        for (let i = 0; i < 10; i++) this.fx.speck(v.treeX + v.treeF * (4 + Math.random() * 2.5), 0.6, i & 1 ? '#3a6a3a' : '#2a4a2c', 2.2, v.treeZ, 6, 1.3);   // 樹冠砸地，葉子噴起來
+      }
+    } else v.treeF = undefined;
+  }
+  // 沖壓號：頭頂警示燈一直轉（第二階段轉得快）；活塞重拳的活塞桿伸長；雷射：出手前胸口鏡頭越來越亮、前面先閃一條細的瞄準，
+  // 出手是一片橫的紅光（打得到的前後多寬就畫多寬，全線焊接整條跑道）＋中間一條白熱的線，低的那道從鏡頭斜下去貼地掃；磁鐵吸：磁鐵前面一圈圈往回縮
+  pressFx(S, p, v, m) {
+    const M = v.model, id = m && m.id;
+    if (M.beacon) M.beacon.rotation.y += p.rage === 2 ? 0.4 : 0.14;
+    // 活塞桿
+    let ext = 0;
+    if (id === 'piston') { const h = m.hits[0]; ext = p.t < h.on[0] - 3 ? 0 : p.t <= h.on[1] + 10 ? Math.min(1, (p.t - h.on[0] + 3) / 4) : Math.max(0, 1 - (p.t - h.on[1] - 10) / 8); }
+    if (M.rod) { const E = 1.85 * ext; M.rod.scale.y = 0.08 + E; M.pist.position.y = -0.58 - E; }
+    // 打出去那一下整隻轉成全側面（跟臘腸狗拉長一樣），活塞才會沿著跑道伸，不會往鏡頭戳
+    v.side = (v.side || 0) + ((id === 'piston' && p.t >= m.hits[0].on[0] - 6 && ext > 0.02 ? 1 : 0) - (v.side || 0)) * 0.3;
+    M.turn.rotation.y = Math.PI / 2 - 0.55 * (1 - v.side);
+    M.root.updateMatrixWorld(true);
+    if (!v.lsr) {
+      v.lsr = new THREE.Mesh(owned(new THREE.BoxGeometry(1, 1, 1)), owned(new THREE.MeshBasicMaterial({ color: '#ff3a2a', transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false })));
+      v.lsrCore = new THREE.Mesh(owned(new THREE.CylinderGeometry(1, 1, 1, 8)), owned(new THREE.MeshBasicMaterial({ color: '#fff0e0', transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })));
+      v.lsrDrop = new THREE.Mesh(owned(new THREE.CylinderGeometry(1, 1, 1, 8)), owned(new THREE.MeshBasicMaterial({ color: '#ffd8c0', transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })));
+      v.lensGlow = new THREE.Mesh(owned(new THREE.SphereGeometry(0.2, 12, 8)), owned(new THREE.MeshBasicMaterial({ color: '#ff5a3a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })));
+      v.magW = new THREE.Group();
+      for (let i = 0; i < 3; i++) v.magW.add(new THREE.Mesh(owned(new THREE.RingGeometry(0.4, 0.47, 28)), owned(new THREE.MeshBasicMaterial({ color: '#9ad8ff', transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }))));
+      this.scene.add(v.lsr, v.lsrCore, v.lsrDrop, v.lensGlow, v.magW);
+    }
+    const lens = M.lens ? M.lens.localToWorld(LTGT.set(0, 0, 0.06)) : LTGT.set(p.x * U, 1, p.z * U), F = p.face;   // 巨像的活塞手沒有鏡頭（不射雷射）
+    // 雷射：這招每一道 [開始, 結束, 低的嗎]
+    let beam = null, aim = null, glow = 0;
+    if (id === 'laser' || id === 'weld') {
+      for (const h of m.hits) {
+        const low = h.box[1] < 500, a = h.on[0], b = h.on[1];
+        if (p.t >= a - 16 && p.t < a) { aim = { h, low }; glow = Math.max(glow, (p.t - a + 16) / 16); }
+        if (p.t >= a && p.t <= b + 2) { beam = { h, low }; glow = 1; }
+      }
+    }
+    v.lensGlow.position.copy(lens);
+    v.lensGlow.material.opacity = glow * (0.6 + 0.4 * Math.sin(this.clock * 50));
+    v.lensGlow.scale.setScalar(0.5 + glow * 1.3);
+    const L = beam || aim;
+    v.lsr.visible = v.lsrCore.visible = !!L;
+    v.lsrDrop.visible = !!(L && L.low);
+    if (L) {
+      const h = L.h, y = L.low ? 0.13 : lens.y, x0 = L.low ? lens.x + F * 0.8 : lens.x, x1 = (p.x + F * h.box[2]) * U, zw = (h.zr || 300) * 2 * U;
+      const len = Math.abs(x1 - x0), cx = (x0 + x1) / 2;
+      if (L.low) {   // 低的那道：從鏡頭斜斜打到地上再貼地掃
+        const d = TKD.set(x0 - lens.x, y - lens.y, 0), dl = d.length(), th = beam ? 0.05 : 0.012;
+        v.lsrDrop.position.set((lens.x + x0) / 2, (lens.y + y) / 2, lens.z);
+        v.lsrDrop.scale.set(th, dl, th);
+        v.lsrDrop.quaternion.setFromUnitVectors(LZ.set(0, 1, 0), d.normalize()); LZ.set(0, 0, 1);
+        v.lsrDrop.material.opacity = beam ? 1 : 0.6 * (Math.sin(this.clock * 40) > 0 ? 1 : 0.4);
+      }
+      if (beam) {
+        const fl = 0.85 + 0.15 * Math.sin(this.clock * 70);
+        v.lsr.position.set(cx, y, p.z * U); v.lsr.scale.set(len, 0.1 * fl, zw); v.lsr.material.opacity = 0.42 * fl;
+        v.lsrCore.position.set(cx, y, p.z * U); v.lsrCore.scale.set(0.035 * fl, len, 0.035 * fl); v.lsrCore.rotation.set(0, 0, Math.PI / 2);
+        v.lsrCore.material.opacity = 1;
+        if (v.fxT % 2 === 0) for (let i = 0; i < 2; i++) this.fx.speck(x0 + F * Math.random() * len, y, i ? '#ffd0a0' : '#ff6a4a', 1.4, p.z * U + (Math.random() - 0.5) * zw, 5, 0.6);
+        if (L.low && v.fxT % 3 === 0) this.fx.glow(x0, 0.1, '#ff6a3a', 0.6, p.z * U, 0.1);
+      } else {   // 瞄準：細細一條、一閃一閃，前後的寬度淡淡鋪一層
+        const bl = Math.sin(this.clock * 40) > 0 ? 1 : 0.4;
+        v.lsr.position.set(cx, y, p.z * U); v.lsr.scale.set(len, 0.015, zw); v.lsr.material.opacity = 0.16 * bl;
+        v.lsrCore.position.set(cx, y, p.z * U); v.lsrCore.scale.set(0.01, len, 0.01); v.lsrCore.rotation.set(0, 0, Math.PI / 2);
+        v.lsrCore.material.opacity = 0.7 * bl;
+      }
+    }
+    // 磁鐵吸：吸的那段，磁鐵前面三圈從遠往近縮
+    const pu = id === 'magnet' && m.pull && p.t >= m.pull.on[0] - 6 && p.t <= m.pull.on[1] + 2;
+    v.magW.visible = !!pu;
+    if (pu) {
+      const tip = M.J.aF.localToWorld(PALM.set(0.02, -0.86, 0.03));
+      v.magW.children.forEach((r, i) => {
+        const k = ((this.clock * 1.6 + i / 3) % 1), d = (1 - k) * 2.6;
+        r.position.set(tip.x + F * d, tip.y - (1 - k) * 0.3, p.z * U);
+        r.rotation.set(0, F * 0.35, 0);
+        r.scale.setScalar(0.3 + 1.6 * (1 - k));
+        r.material.opacity = 0.55 * k * (1 - k) * 4 * 0.6;
+      });
+      if (v.fxT % 4 === 0) this.fx.bolts(tip.x, tip.y, '#bfe8ff', 1, 0.4, p.z * U, 0.08);
+    }
+  }
+  // 魚雷炸開（打中、撞牆、時間到都一樣）：一團橘白的光、火星、四散的泡泡
+  torpBoom(P) {
+    this.fx.glow(P.x, P.y, '#ffd08a', 1.3, P.z, 0.22);
+    this.fx.embers(P.x, P.y, P.z, 6, 0.4);
+    for (let i = 0; i < 10; i++) this.fx.speck(P.x + (Math.random() - 0.5) * 0.3, P.y + (Math.random() - 0.5) * 0.3, i & 1 ? '#ffffff' : '#bfefff', 2.4, P.z, 3, 0.9);
+    this.shake = Math.max(this.shake, 0.03);
+  }
   // 深水炸彈（鐵錨號）：落點一圈往中間縮、氣泡往下沉；炸的那一下一根水柱往上衝、水花往外噴
   mineProj(S, q, m) {
     const x = q.x * U, z = q.z * U;
@@ -1687,7 +1856,6 @@ const shadeTo = new THREE.Color();
 function shade(root) {
   repaint(root, (h) => '#' + shadeTo.set('#' + h).lerp(SHADE, 0.62).getHexString(), 'shade');
 }
-
 // 苦無（朝 +x，長約 0.33）：刀身、握柄、尾巴的環
 // 一群烏鴉（朝 +x）：五隻，每隻身體、頭、嘴、兩片翅膀（view 拍）
 // 鵝群過境的一隻（其實兩隻一前一後，朝 +x）：胖身體、伸長的脖子往前、橘嘴橘腳、兩片翅膀（view 拍）

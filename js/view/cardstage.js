@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { BUILD, recolor, stanceProps, showProps } from './models.js';
+import { metalize, blink } from './metal.js';
 import { poseOf, applyPose, ZERO, stanceOf } from './poses.js';
 import { fireballMesh } from './fx.js';
 import { ROSTER } from '../sim/chars/index.js';
@@ -47,12 +48,14 @@ export class CardStage {
     this.resize();
     addEventListener('resize', () => this.resize());
   }
+  // alt：0 本色、1 換色、2 鋼色（打完最終關解鎖；用到才建）
   model(id, alt) {
-    const k = id + (alt ? '~' : '');
+    const k = id + ['', '~', '#'][+alt];
     if (!this.lib[k]) {
       const m = BUILD[id]();
       stanceProps(m, stanceOf(id).base);
-      if (alt) recolor(m.root, id);
+      if (+alt === 2) m.bulb = metalize(m);
+      else if (alt) recolor(m.root, id);
       m.root.visible = false;
       this.scene.add(m.root);
       this.lib[k] = m;
@@ -91,9 +94,10 @@ export class CardStage {
       if (!s || !id || !win) continue;
       const b = win.getBoundingClientRect();
       if (b.width < 4) continue;
-      const alt = card.dataset.alt === '1', m = this.model(id, alt);
+      const alt = +card.dataset.alt || 0, m = this.model(id, alt);
+      if (m.bulb) blink(m.bulb, this.clock, side);
       // 換人：從站姿重來、彈出來（卡翻過來一半才出來）
-      const key = id + (alt ? '~' : '');
+      const key = id + ['', '~', '#'][alt];
       if (s.key !== key) { s.key = key; s.pop = -0.6; s.ok = false; s.f = { act: 'stand', t: 0, i: side, ch: id, x: 0, z: 0, vx: 0, vz: 0, cr: 0 }; s.pose = { ...ZERO }; }
       s.pop = Math.min(1, s.pop + dt * 5);
       if (s.pop <= 0) continue;

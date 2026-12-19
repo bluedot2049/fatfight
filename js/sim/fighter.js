@@ -780,6 +780,7 @@ function atkStep(S, f, C) {
     if (tx !== f.x) f.face = tx > f.x ? 1 : -1;
     f.air = 1; f.vx = ((tx - f.x) / n) | 0; f.vz = ((tz - f.z) / n) | 0; f.vy = m.drop.vy;
     S.ev.push({ k: 'drop', s: f.i, x: tx, z: tz });
+    if (m.drop.warn) S.ev.push({ k: 'warn', s: f.i, x: tx, z: tz, w: m.drop.warn[0], zr: m.drop.warn[1], t: n });   // 拼裝巨像拍地：落點先亮影子
   }
   // 香蕉皮連動：熔毀重拳往前轟飛、落塵墜把附近的震起往前彈、超必殺全場往外震飛（飛出去撞到敵人滑倒）；
   // 核汙吐息光束掃到的就地引爆（burn：on 那幾幀每幀都看）

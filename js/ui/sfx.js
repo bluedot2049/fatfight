@@ -882,6 +882,86 @@ KIT.anchor = {
   shot(t) { noise(t, 0.25, 900, 1, 0.2, 'bandpass', 2600); bloops(t, 3, 340, 0.7); },
 };
 
+// 鑽岩號（單挑頭目，挖礦機器人）：鑽頭的尖嘯、柴油引擎、碎石、地底的悶響
+function grind(t, dur, p = 1, f = 900) { via(crush(5), () => { tone(t, dur, f, f * 1.3, 0.1 * p, 'sawtooth', 0.03); tone(t, dur, f * 1.51, f * 1.9, 0.05 * p, 'square', 0.03); }); noise(t, dur, f * 2.6, 1.4, 0.16 * p, 'bandpass', 2200, 0.04); }
+KIT.drill = {
+  sp: {
+    rift(t) { tone(t, 0.18, 120, 45, 0.55); rumble(t + 0.05, 0.6, 0.45, 90); crackle(t + 0.08, 0.5, 18, 1800, 0.2); },
+    drill(t) { servo(t, 0.35, 80, 180, 1); grind(t + 0.25, 1.1, 1, 700); rumble(t + 0.3, 0.9, 0.3, 70); },
+    dig(t) { grind(t, 0.5, 0.8, 500); rumble(t + 0.1, 0.7, 0.45, 60, 1); crackle(t + 0.15, 0.6, 14, 1200, 0.15); },
+    hurl(t) { crackle(t, 0.3, 20, 1500, 0.25); tone(t + 0.25, 0.2, 180, 70, 0.4); noise(t + 0.25, 0.2, 900, 0.8, 0.3, 'lowpass', 400); },
+    drillup(t) { grind(t, 0.4, 1, 1100); servo(t, 0.3, 300, 1200, 0.8); },
+  },
+  // 全速掘進：定格時兩聲倒車警示嗶、引擎轉起來；之後鑽頭一路尖嘯、掉頭再一趟
+  super(t) {
+    for (let i = 0; i < 3; i++) beep(t + i * 0.16, 1250);
+    servo(t + 0.3, 0.5, 60, 160, 1.2);
+    const r = t + 0.75;
+    grind(r, 1.2, 1.2, 650); rumble(r, 2.2, 0.5, 70, 1); grind(r + 1.3, 1.2, 1.2, 700); boom(r + 2.4, 0.8);
+  },
+  hit(t, big) {
+    tone(t, 0.1, 520, 500, 0.12, 'triangle', 0.002); noise(t, 0.06, 1800, 1, 0.4); tone(t, 0.18, 130, 45, 0.5);
+    if (big) { boom(t, 0.5); crackle(t + 0.03, 0.3, 16, 1500, 0.2); }
+  },
+};
+
+// 伐木號（單挑頭目，蒸汽伐木機器人）：鋸子的尖嘯、蒸汽洩氣、鋼索、木頭
+function steam(t, dur, p = 1) { noise(t, dur, 3800, 0.7, 0.22 * p, 'highpass', 2000, 0.02); }
+KIT.lumber = {
+  sp: {
+    blades(t) { steam(t, 0.25, 0.8); grind(t + 0.12, 0.35, 0.8, 1500); for (let i = 0; i < 3; i++) noise(t + 0.2 + i * 0.03, 0.2, 2600, 3, 0.12, 'bandpass', 3600); },
+    hook(t) { tone(t, 0.08, 900, 1800, 0.12, 'triangle', 0.002); crackle(t + 0.05, 0.35, 26, 3000, 0.22); tone(t + 0.38, 0.1, 400, 380, 0.2, 'triangle', 0.002); },
+    saws(t) { servo(t, 0.2, 90, 160, 0.9); grind(t + 0.15, 0.95, 1.1, 1200); steam(t + 0.9, 0.3); },
+    logroll(t) { tone(t, 0.2, 140, 70, 0.4, 'triangle'); rumble(t + 0.1, 0.8, 0.35, 85); },
+    sawup(t) { grind(t, 0.35, 1, 1600); steam(t, 0.3, 0.9); },
+  },
+  // 伐倒：定格時汽笛一長聲、鋸子鋸進樹幹；樹慢慢倒、轟一聲砸地
+  super(t) {
+    via(lp(1400), () => { tone(t, 0.7, 330, 330, 0.18, 'sawtooth', 0.05); tone(t, 0.7, 415, 415, 0.12, 'sawtooth', 0.05); });
+    steam(t + 0.6, 0.4);
+    grind(t + 0.75, 0.6, 1.2, 900); crackle(t + 1.2, 0.5, 20, 1100, 0.3);
+    boom(t + 1.75, 1); rumble(t + 1.75, 0.9, 0.5, 60);
+  },
+  hit(t, big) {
+    tone(t, 0.1, 620, 600, 0.12, 'triangle', 0.002); noise(t, 0.07, 2600, 1.2, 0.35); tone(t, 0.18, 140, 50, 0.45);
+    if (big) { boom(t, 0.5); steam(t + 0.02, 0.2, 0.7); }
+  },
+  shot(t) { grind(t, 0.25, 0.6, 1800); },
+};
+
+// 沖壓號（單挑頭目，月球工廠的沖壓機器人）：雷射的充能尖嘯和嗡、磁鐵的低頻、液壓洩壓、沖床砸下來的金屬轟
+function laserHum(t, dur, p = 1) { via(crush(6), () => { tone(t, dur, 220, 230, 0.12 * p, 'sawtooth', 0.01); tone(t, dur, 660, 650, 0.05 * p, 'square', 0.01); }); noise(t, dur, 5200, 2, 0.06 * p, 'bandpass', 0, 0.01); }
+function charge(t, dur, p = 1) { tone(t, dur, 300, 2400, 0.1 * p, 'sawtooth', 0.02); tone(t, dur, 302, 2410, 0.06 * p, 'square', 0.02); }
+function hiss(t, dur, p = 1) { noise(t, dur, 4200, 0.8, 0.25 * p, 'highpass', 1500, 0.005); }
+KIT.press = {
+  sp: {
+    laser(t) { charge(t, 0.45); laserHum(t + 0.45, 0.32, 1.1); },
+    magnet(t) { via(lp(500), () => tone(t, 0.9, 50, 62, 0.35, 'sawtooth', 0.1)); tone(t, 0.9, 100, 124, 0.08, 'sine', 0.1); hiss(t + 0.85, 0.2, 0.6); },
+    piston(t) { servo(t, 0.22, 140, 240, 0.9); hiss(t + 0.28, 0.18, 1.1); tone(t + 0.3, 0.2, 170, 60, 0.5); },
+    stomp(t) { hiss(t, 0.25, 1); servo(t + 0.05, 0.3, 200, 500, 0.8); },
+    arcup(t) { zap(t, 0.9); zap(t + 0.07, 0.7); servo(t, 0.3, 300, 1200, 0.8); },
+  },
+  // 全線焊接：定格時三聲警報嗶、充能拉高；之後三道雷射（高、低、高）各一聲嗡
+  super(t) {
+    for (let i = 0; i < 3; i++) beep(t + i * 0.14, 1600);
+    charge(t + 0.4, 0.6, 1.2);
+    for (const d of [1.1, 1.65, 2.3]) laserHum(t + d, 0.12, 1.3);
+  },
+  hit(t, big) {
+    tone(t, 0.14, 820, 800, 0.12, 'triangle', 0.002); tone(t, 0.1, 2170, 2150, 0.05, 'triangle', 0.002);
+    noise(t, 0.05, 3000, 1.2, 0.35); tone(t, 0.2, 140, 45, 0.5);
+    if (big) { boom(t, 0.5); hiss(t + 0.04, 0.2, 0.6); }
+  },
+  slam(t) { boom(t, 1); tone(t, 0.3, 90, 35, 0.6); clink(t, 0.6, 700); hiss(t + 0.1, 0.4, 0.9); },
+};
+
+// 拼裝巨像的四隻手（最終關）：工具招照那隻頭目的聲音；多拍地（液壓舉起來、砸下來）、橫掃（鐵板擦地）
+const HAND_SP = {
+  slam(t) { servo(t, 0.5, 120, 420, 1); hiss(t + 0.45, 0.3, 0.8); },
+  sweep(t) { servo(t, 0.2, 90, 200, 0.9); noise(t + 0.2, 0.7, 700, 0.9, 0.3, 'bandpass', 300, 0.05); crackle(t + 0.25, 0.6, 18, 2200, 0.2); },
+};
+for (const [h, b] of [['gdrill', 'drill'], ['gsaw', 'lumber'], ['gpiston', 'press'], ['ganchor', 'anchor']]) KIT[h] = { ...KIT[b], sp: { ...KIT[b].sp, ...HAND_SP }, slam: KIT.press.slam };
+
 // ---------- 上面那些角色的零件 ----------
 // 號角（鼻象）：鋸齒加方波過低通，音高往上頂
 function trumpet(t, p = 1, f = 230) { via(lp(1600), () => { tone(t, 0.45, f, f * 1.5, 0.3 * p, 'sawtooth', 0.06); tone(t, 0.45, f * 1.01, f * 1.52, 0.14 * p, 'square', 0.06); }); }
@@ -1155,7 +1235,14 @@ const SND = {
   // 闖關的場地機關：甲板炮點火（引信嘶嘶）、轟（悶的大炮聲＋水裡的咕嚕）、洋流來之前一陣往上湧的水聲
   fuse() { const t = ctx.currentTime; noise(t, 0.28, 4200, 1.5, 0.22, 'bandpass', 2600); crackle(t, 0.28, 12, 3800, 0.14); },
   cannon() { const t = ctx.currentTime; boom(t, 1.1); tone(t, 0.6, 90, 30, 0.9); noise(t, 0.5, 260, 0.7, 0.6, 'lowpass', 90); bloops(t + 0.12, 4, 160, 0.8); },
+  quakeup() { const t = ctx.currentTime; rumble(t, 1.0, 0.45, 70, 1); crackle(t + 0.2, 0.7, 12, 1200, 0.15); },   // 落石預告：頂上轟隆、碎石沙沙
+  rockfall() { const t = ctx.currentTime + 0.45; tone(t, 0.25, 110, 40, 0.6); noise(t, 0.3, 700, 0.8, 0.4, 'lowpass', 300); crackle(t + 0.03, 0.4, 20, 1600, 0.25); },   // 石頭落地（掉下來大約 0.45 秒）
   tide() { const t = ctx.currentTime; surf(t, 1.6, 0.9); tone(t, 1.4, 55, 70, 0.25, 'sine', 0.4); },
+  beltwarn() { const t = ctx.currentTime; for (let i = 0; i < 3; i++) { tone(t + i * 0.34, 0.2, 440, 440, 0.12, 'square', 0.01); tone(t + i * 0.34 + 0.17, 0.15, 330, 330, 0.12, 'square', 0.01); } },   // 輸送帶要動、要換方向：工廠的警報
+  belton() { const t = ctx.currentTime; servo(t, 0.6, 50, 110, 1); rumble(t, 0.8, 0.25, 70); },   // 輸送帶動起來
+  // 最終關駕駛艙打破：玻璃碎一大片、一串碎片叮叮落、底下一聲悶的引擎轟
+  cockpit() { const t = ctx.currentTime; noise(t, 0.35, 5200, 1.2, 0.5, 'highpass'); noise(t, 0.12, 1800, 2, 0.4); for (let i = 0; i < 7; i++) clink(t + 0.05 + i * 0.06 + (i % 3) * 0.013, 0.5 - i * 0.05, 1500 + (i * 397) % 1300); tone(t, 0.7, 70, 38, 0.5); tone(t + 0.1, 0.5, 140, 60, 0.2, 'sawtooth'); },
+  beltkeg() { const t = ctx.currentTime; tone(t, 0.12, 180, 120, 0.3, 'triangle'); clink(t + 0.02, 0.4, 600); },   // 送一個炸藥桶上來
   // 打法分：小小一聲亮的（不搶打中的聲音）；一段的評價：兩個音
   bonus() { const t = ctx.currentTime; tone(t, 0.12, 1760, 1760, 0.06, 'triangle', 0.002); tone(t + 0.05, 0.14, 2349, 2349, 0.05, 'triangle', 0.002); },
   grade() { const t = ctx.currentTime; tone(t, 0.18, 784, 784, 0.12, 'triangle'); tone(t + 0.12, 0.35, 1175, 1175, 0.12, 'triangle'); noise(t + 0.12, 0.2, 6000, 0.6, 0.08, 'highpass'); },
@@ -1207,6 +1294,13 @@ const SND = {
     D.bind(ctx, noiseBuf, sd); D.loseTail(e + 0.12);
   },
   draw() { D.bind(ctx, noiseBuf, dest); D.draw(ctx.currentTime); },
+  // 結局：開幕、每隻跳上台、玩家落地、跑名單的曲子、「完」；逃生艙飛走（最終關打完在場上）
+  endopen() { D.bind(ctx, noiseBuf, dest); D.endOpen(ctx.currentTime); },
+  endpop({ k = 0 }) { D.bind(ctx, noiseBuf, dest); D.endPop(ctx.currentTime, k); },
+  endwin() { D.bind(ctx, noiseBuf, dest); D.endWin(ctx.currentTime); },
+  endsong() { D.bind(ctx, noiseBuf, dest); D.endSong(ctx.currentTime); },
+  endfin() { D.bind(ctx, noiseBuf, dest); D.endFin(ctx.currentTime); },
+  endpod() { const t = ctx.currentTime; noise(t, 0.25, 900, 1.5, 0.5); noise(t + 0.1, 1.6, 1400, 0.8, 0.35, 'bandpass', 3200); tone(t, 1.4, 180, 620, 0.18, 'sawtooth'); tone(t + 1.5, 0.12, 1760, 1760, 0.1, 'triangle', 0.002); tone(t + 1.58, 0.3, 2637, 2637, 0.08, 'triangle', 0.002); },
   // 闖關：第幾關
   stage({ n = 1 }) { const t = ctx.currentTime; D.bind(ctx, noiseBuf, dest); say(`te7-${NUM[n - 1] || NUM[0]}-kuan1`, ANN, D.stage(t)); },
   // 頭目登場：堂鼓吉他上來，頭目用自己的聲音念關卡表的 bossTai
@@ -1230,7 +1324,7 @@ const SND = {
   grunt({ ch = 'manatee', hurt, die, big }) { grunt(ctx, dest, noiseBuf, die ? 'die' : hurt ? 'hurt' : 'eff', big, { amp: 0.5, ...CHARS[ch]?.voice }); },
   // 念招式名稱。who 這隻上一句還沒念完就不念（一直吐泡泡不會疊成一團）；force 超必殺一定念
   voice({ ch, id, who = ch, force }) {
-    const c = CHARS[ch], e = c && [...c.specials, ...c.supers].find((s) => s.id === id);
+    const c = CHARS[ch], e = c && ([...c.specials, ...c.supers].find((s) => s.id === id) || c.extra?.[id]);   // extra：沒殼的螺蟹那幾招
     const tai = !JP && e?.tai;
     if (!tai && !e?.yomi) return;
     const t = ctx.currentTime;
@@ -1332,10 +1426,13 @@ export function sfxEvent(e, pan = 0, S = null) {
     case 'shell': play('shellhit', e, pan); break;                   // 螺蟹：打在殼上、殼破、套殼、海螺沖上岸
     case 'shellbrk': play('shatter', e, pan); play('shellhit', { big: 1 }, pan); break;
     case 'shwear': play('shwear', e, pan); break;
-    case 'conchup': play('conchup', e, pan); break;   // 海牛肥肉頂住一下，Q 彈一聲
+    case 'conchup': play('conchup', e, pan); break;
+    case 'cockpit': play('cockpit', e, pan); break;   // 最終關：駕駛艙打破，機械版的你跳出來   // 海牛肥肉頂住一下，Q 彈一聲
     case 'tlight': play('fuse', e, pan); break;
     case 'tfire': play('cannon', e, pan); break;
-    case 'trap': if (e.ph === 1) play('tide'); break;
+    case 'trap':
+      if (e.tk === 'belt') { play(e.ph === 1 ? 'beltwarn' : e.ph === 2 ? 'belton' : 'beltkeg'); break; }
+      if (e.ph === 1) play(e.tk === 'rocks' ? 'quakeup' : 'tide'); else if (e.ph === 2 && e.tk === 'rocks') play('rockfall'); break;
     case 'bonus': play('bonus', e, pan); break;
     case 'grade': if (S?.quest && e.n < (S.grade[0]?.length ?? 0) - 1 && e.pl === 0) play('grade'); break;   // 最後一段跟著過關，不另外響
     case 'pick': play('grade'); break;                               // 強化卡：出三張卡、移游標、拿走

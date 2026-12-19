@@ -472,6 +472,24 @@ Object.assign(ATK, {
   anchor: { ...GEN, smash: ATK.moss.smash, upjet: UPPER,   // 單挑頭目鐵錨號（跟機器人差不多）
     spinarm: { w: { spin: -0.8, aNz: 1.4, aFz: 1.4, aN: 0.4, aF: 0.4 }, s: { spin: 5.5, aNz: 1.5, aFz: 1.5, aN: 0.4, aF: 0.4, lean: 0.12 } },
   },
+  drill: { ...GEN, smash: ATK.moss.smash, upjet: UPPER, rock: ATK.elephant.rock,   // 單挑頭目鑽岩號：鑽頭衝是近手（鑽頭）往前平舉、整隻往前壓
+    drillc: { w: { lean: -0.25, aN: 0.5, sq: -0.12, aF: -0.3 }, s: { lean: 0.22, aN: 1.78, aF: -0.5, bend: 0.1, head: 0.1 } },
+  },
+  lumber: { ...GEN, smash: ATK.moss.smash, upjet: UPPER, rock: ATK.elephant.rock, trunkT: ATK.elephant.trunkT,   // 單挑頭目伐木號
+    hookshot: { w: { aF: -0.5, lean: -0.15, spin: -0.2 }, s: { aF: 1.65, lean: 0.22, spin: 0.25 } },                      // 遠手（鉤爪）往前一甩射出去
+    sawgo: { w: { lean: -0.1, aN: 0.9, sq: -0.08 }, s: { lean: 0.32, aN: 1.55, aF: 0.3, bend: 0.1 } },                    // 圓鋸平舉往前推
+    sawcut: { w: { aN: 1.5, spin: -0.9, lean: 0.05 }, s: { aN: 1.5, spin: 0.6, lean: 0.2 } },                              // 鋸片往旁邊一揮（鋸樹）
+  },
+  press: { ...GEN, smash: ATK.moss.smash, upjet: UPPER, meteor: ATK.gorilla.meteor, meteorS: ATK.gorilla.meteorS,   // 單挑頭目沖壓號
+    laser: { w: { lean: -0.06, sq: -0.06, aN: 0.5, aF: 0.5, aNz: 0.3, aFz: 0.3 }, s: { lean: -0.14, aN: 0.6, aF: 0.6, aNz: 0.75, aFz: 0.75, head: -0.12, sq: 0.04 } },   // 兩手張開、挺胸，胸口的鏡頭對準前面
+    magnet: { w: { aF: 0.7, lean: -0.05, spin: -0.2 }, s: { aF: 1.55, lean: -0.2, spin: 0.35, aN: -0.3, sq: -0.05 } },                                       // 遠手的磁鐵往前伸、身體往後仰著拉
+    piston: { w: { aN: 1.1, lean: -0.22, spin: -0.3, sq: -0.08 }, s: { aN: 1.8, lean: 0.2, aF: -0.4 } },                           // 活塞手臂平舉打出去
+  },
+  // 最終關拼裝巨像的四隻手：工具招的姿勢借四隻頭目的；拍地手舉高再砸
+  ...Object.fromEntries(['gdrill', 'gsaw', 'gpiston', 'ganchor'].map((id) => [id, { ...GEN, smash: ATK.moss.smash, upjet: UPPER,
+    meteor: { w: { lean: -0.2, sq: -0.1 }, s: { lean: 0.5, aN: 1.2, sq: 0.1 } }, meteorS: { w: { lean: 0.4, sq: 0.1 }, s: { lean: 0.1, sq: -0.22, aN: 0.4 } },
+    drillc: { w: { lean: -0.2, aN: 0.6 }, s: { lean: 0.15, aN: 1.62 } }, sawgo: { w: { aN: 0.9 }, s: { aN: 1.5, lean: 0.15 } },
+    piston: { w: { aN: 1.1, lean: -0.2 }, s: { aN: 1.6, lean: 0.15 } }, magnet: { w: { aF: 0.7, lean: -0.05 }, s: { aF: 1.55, lean: -0.2 } } }])),
   alien: { ...GEN,
     push: { w: { aN: 0.6, aF: 0.6, lean: -0.15, sq: -0.06 }, s: { aN: 1.5, aF: 1.5, lean: 0.15, head: 0.1 } },                         // 兩手往前一推
     smash: { w: { aN: 2.8, aF: 2.8, head: -0.3, lean: -0.15 }, s: { aN: 0.8, aF: 0.8, lean: 0.3, head: 0.25 } },                       // 兩手舉高往下一壓

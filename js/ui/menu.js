@@ -15,6 +15,7 @@ import { onTap } from './tap.js';
 import { portraitURL } from '../view/portrait.js';
 import { ALT } from '../view/models.js';
 import { MARK } from '../view/mark.js';
+import { metalOpen } from './bosssel.js';
 
 const k0 = (a) => keyName(KEYMAP[0][a][0]);
 const k1 = (a) => keyName(KEYMAP[1][a][0]);
@@ -163,7 +164,7 @@ function cardHtml(c, { side = 0, back = '胖頭打架', alt = false } = {}) {
         <div class="win"><div class="art ${k.art || ''}">${magicCircle({ seed: c.id, runes: 14, star: 5 })}</div></div>
         <div class="desc"><h4>〔${k.type || c.name}〕</h4><p>${c.blurb || ''}</p>
           <div class="cfoot"><span class="no">No.${pad2(i + 1)}</span><span class="st">${(c.stat || []).map((v, j) => `${STAT1[j]} ${v}`).join('　')}</span></div></div>` : '';
-  return `<div class="scard big" data-side="${side}" data-ch="${c?.id || ''}" data-alt="${alt ? 1 : 0}" style="${c ? palStyle(c.id) : ''}">
+  return `<div class="scard big" data-side="${side}" data-ch="${c?.id || ''}" data-alt="${+alt || 0}" style="${c ? palStyle(c.id) : ''}">
     <div class="flip${c ? '' : ' down'}">
       <div class="back"><div class="hole">${magicCircle({ seed: 'back', runes: 16, star: 6 })}<span>${gt(back, { sw: 0.05, k: 0.05 })}</span></div>${studs()}</div>
       ${c ? `<div class="front">${studs()}${front}</div>` : ""}
@@ -222,7 +223,8 @@ export function selectScreen({ mode, side = 0, coop = false, done, back, onPick,
   const show1 = () => !one && !(solo && st.step === 0);       // 2P 那邊翻開了沒
   const idOf = (p) => cells[st.cur[p]].c?.id || null;
   // 看到的顏色：兩邊同一隻同一套色，2P 那邊換另一套
-  const altOf = (p) => !!(st.col[p] ^ (p === 1 && show1() && idOf(0) && idOf(0) === idOf(1) && st.col[0] === st.col[1] ? 1 : 0));
+  const altOf = (p) => st.col[p] !== 2 && !!(st.col[p] ^ (p === 1 && show1() && idOf(0) && idOf(0) === idOf(1) && st.col[0] === st.col[1] ? 1 : 0));
+  const colOf = (p) => (st.col[p] === 2 ? 2 : altOf(p) ? 1 : 0);   // 2＝鋼色（打完最終關解鎖那隻）
   const keys = () => {
     const ks = (k) => `<span>${kbd(k('left'), k('right'), k('up'), k('down'))}選</span><span>${kbd(k('A'))}確定</span><span>${kbd(k('D'))}換色確定</span>`;
     const backBtn = `<span class="kbtn" data-back data-orn="sub">${kbd(k0('J'))}返回</span>`;      // 返回點得到，是一顆次按鈕；其他是按鍵提示
@@ -232,15 +234,15 @@ export function selectScreen({ mode, side = 0, coop = false, done, back, onPick,
   // 一邊：直書詩號＋大卡＋底下的色票和狀態
   const sideHtml = (p) => {
     const c = cells[st.cur[p]].c, hidden = p === 1 && !show1();
-    const card = hidden ? cardHtml(null, { side: p }) : c ? cardHtml(c, { side: p, alt: altOf(p) }) : cardHtml(null, { side: p, back: '？' });
+    const card = hidden ? cardHtml(null, { side: p }) : c ? cardHtml(c, { side: p, alt: colOf(p) }) : cardHtml(null, { side: p, back: '？' });
     const poem = !hidden && c?.say ? `<div class="poem">${c.say.in[0]}</div>` : '';
     const [a, b] = c && !hidden ? swatch(c.id) : [null, null];
     const kk = p === 1 && mode === 'local' ? k1 : k0;
-    const sw = (col, color, label, key) => `<i class="sw${altOf(p) === !!col ? ' on' : ''}" data-tap="col:${p}:${col}" style="--sw:${color}">${device.touch ? '' : kbd(kk(key))}<span>${label}</span></i>`;
-    const cols = a ? `<div class="cols">${sw(0, a, '本色', 'A')}${sw(1, b, '換色', 'D')}</div>` : '<div class="cols"></div>';
+    const sw = (col, color, label, key) => `<i class="sw${colOf(p) === col ? ' on' : ''}" data-tap="col:${p}:${col}" style="--sw:${color}">${device.touch ? '' : kbd(kk(key))}<span>${label}</span></i>`;
+    const cols = a ? `<div class="cols">${sw(0, a, '本色', 'A')}${sw(1, b, '換色', 'D')}${metalOpen(c.id) ? sw(2, '#8d9aa8', '鋼', 'S') : ''}</div>` : '<div class="cols"></div>';
     return `${poem}${card}<div class="sfoot">${cols}<b class="state"></b></div>`;
   };
-  const done2 = () => setTimeout(() => done(idOf(0), idOf(1), [altOf(0) ? 1 : 0, altOf(1) ? 1 : 0]), 900);
+  const done2 = () => setTimeout(() => done(idOf(0), idOf(1), [colOf(0), colOf(1)]), 900);
   // 誰在動：線上是自己那邊、一個人選看輪到哪邊、本機兩人看按鍵是誰的
   const mover = (p) => (mode === 'online' ? side : solo ? st.step : p);
   const scr = {
@@ -265,7 +267,7 @@ export function selectScreen({ mode, side = 0, coop = false, done, back, onPick,
     update(root) {
       for (const p of [0, 1]) {
         const el = root.querySelector(`.side.s${p}`);
-        const sig = `${st.cur[p]}|${altOf(p)}|${p === 1 && !show1()}`;
+        const sig = `${st.cur[p]}|${colOf(p)}|${p === 1 && !show1()}`;
         if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = sideHtml(p); const c = cells[st.cur[p]].c; el.setAttribute('style', c ? palStyle(c.id) : ''); }
         const card = el.querySelector('.scard');
         card.classList.toggle('ok', st.ok[p]);
@@ -308,6 +310,7 @@ export function selectScreen({ mode, side = 0, coop = false, done, back, onPick,
     confirm(p, col) {
       if (st.ok[p]) return;
       if (st.cur[p] === RAND) st.cur[p] = (Math.random() * ROSTER.length) | 0;   // 隨機：介面這邊抽，線上傳出去的是抽到的那隻
+      if (col === 2 && !metalOpen(idOf(p))) col = 0;                            // 隨機抽到沒開鋼色的那隻：本色
       st.col[p] = col; st.ok[p] = true; play('pick');
       play('entry', { s: p, ch: idOf(p), mute: true });                           // 鑼一聲（詩號留到出場再念）
       onPick?.(idOf(p), true, col);
@@ -328,11 +331,12 @@ export function selectScreen({ mode, side = 0, coop = false, done, back, onPick,
         if (solo && st.step === 1 && !st.ok[1]) { st.step = 0; st.ok[0] = false; scr.refresh(); return; }
         back(); return;
       }
-      if (!nav) { const q = [0, 1].find((k) => KEYMAP[k].D.includes(code)); if (q === undefined) return; nav = 'alt'; p = q; }   // 防＝換色確定
+      if (!nav) { const q = [0, 1].find((k) => KEYMAP[k].D.includes(code) || KEYMAP[k].S.includes(code)); if (q === undefined) return; nav = KEYMAP[q].S.includes(code) ? 'metal' : 'alt'; p = q; }   // 防＝換色確定、蹲＝鋼色確定（開了的才有）
       if ((mode === 'online' || solo) && p !== 0) return;            // 線上、一個人選只用 P1 的鍵
       const w = mover(p);
       if (st.ok[w]) return;
-      if (nav === 'ok' || nav === 'alt') scr.confirm(w, nav === 'alt' ? 1 : 0);
+      if (nav === 'metal') { if (metalOpen(idOf(w))) scr.confirm(w, 2); }
+      else if (nav === 'ok' || nav === 'alt') scr.confirm(w, nav === 'alt' ? 1 : 0);
       else scr.move(w, hexStep(cells, st.cur[w], nav));
     },
     refresh: () => {},

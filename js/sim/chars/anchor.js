@@ -24,7 +24,7 @@ const N = {
 const SP = [
   { id: 'torpedo', name: '魚雷', yomi: 'gyorai', tai: 'hi5-lui5', d: 'f', btn: 'A', note: '直直射出去；連按多射一顆',
     m: mv('torpedo', '魚雷', 48, { kind: 'sp', mp: 120, pose: 'sA', mash: { at: 32, to: 10, n: 2, mp: 0 },
-      proj: { at: 18, x: 520, y: 760, vx: 34, w: 300, h: 220, dmg: 78, fall: 70, kd: 1, dvx: 24, dvy: 60, life: 230 } }) },
+      proj: { at: 18, x: 520, y: 760, vx: 34, w: 300, h: 220, dmg: 78, fall: 70, kd: 1, dvx: 24, dvy: 60, life: 230, look: 'torpedo' } }) },
   { id: 'spin', name: '螺旋槳衝', yomi: 'puropera tosshin', tai: 'lo5-suan5-tsiunn2 tshiong1', d: 'f', btn: 'J', note: '背上螺旋槳一轉，整隻衝過全場',
     m: mv('spin', '螺旋槳衝', 70, { kind: 'sp', mp: 150, pose: 'spinarm', thru: 1, vx: [[0, 0], [16, 60], [50, 16], [58, 0]],
       hits: [hit([16, 52], [-420, 150, 600, 1250], 'S', { dmg: 88, kd: 1, dvx: 30, dvy: 72, zr: 380, bdef: 60 })] }) },

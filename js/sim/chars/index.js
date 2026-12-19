@@ -29,11 +29,15 @@ import robot from './robot.js';
 import worker from './worker.js';
 import alien from './alien.js';
 import anchor from './anchor.js';
+import drill from './drill.js';
+import lumber from './lumber.js';
+import press from './press.js';
+import { gdrill, gsaw, gpiston, ganchor } from './colossus.js';
 import { SYS } from '../moves.js';
 import { ITEM_MOVES } from '../items.js';
 import { TRAP_MOVES } from '../traps.js';
 
-export const ALL = [manatee, marmot, elephant, penguin, dog, bear, gorilla, panda, goose, crab, sealion, hammer, squid, frog, mushroom, moss, dwarf, fox, owl, boar, warrior, archer, mage, robot, worker, alien, anchor];
+export const ALL = [manatee, marmot, elephant, penguin, dog, bear, gorilla, panda, goose, crab, sealion, hammer, squid, frog, mushroom, moss, dwarf, fox, owl, boar, warrior, archer, mage, robot, worker, alien, anchor, drill, lumber, press, gdrill, gsaw, gpiston, ganchor];
 export const ROSTER = ALL.filter((c) => !c.npc);
 export const CHARS = Object.fromEntries(ALL.map((c) => [c.id, c]));
 

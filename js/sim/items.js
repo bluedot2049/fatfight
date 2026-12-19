@@ -56,6 +56,14 @@ export const ITEMS = {
   // ---- 鼻象拔的石頭（招式的 hurl：拔起來直接丟，落地會滾；留在地上誰都撿得起來，鼻象隔得遠也撿得到、舉得快；擋得住飛行道具）----
   erock: { name: '岩塊', cat: 'heavy', w: 320, h: 760, roll: 1, wall: 3,
     thr: { vx: 60, vy: 42, g: 7, dmg: 75, fall: 80, kd: 1, dvx: 36, dvy: 70, stop: 10 } },   // 2026-11-29 平衡 90→75（鼻象同級互打六成二）
+  // ---- 伐木號滾過來的圓木（招式的 hurl；不會從天上掉）。滾得比石頭遠（fr32＝在地上每幀剩幾 / 32，沒寫的照 roll 30、其他 24）----
+  log: { name: '圓木', cat: 'heavy', w: 360, h: 300, roll: 1, fr32: 31,
+    thr: { vx: 62, vy: 40, g: 7, dmg: 90, fall: 80, kd: 1, dvx: 38, dvy: 72, stop: 10 } },
+  // ---- 拼裝巨像的手打斷掉下來的零件（最終關）：重，丟出去很痛 ----
+  gbit: { name: '巨鑽頭', cat: 'heavy', w: 300, h: 360, thr: { vx: 66, vy: 40, g: 7, dmg: 140, fall: 90, kd: 1, dvx: 40, dvy: 80, stop: 12 } },
+  gsaw: { name: '巨鋸片', cat: 'heavy', w: 320, h: 300, thr: { vx: 74, vy: 34, g: 7, dmg: 140, fall: 90, kd: 1, dvx: 40, dvy: 80, stop: 12 } },
+  gplate: { name: '沖壓板', cat: 'heavy', w: 300, h: 300, thr: { vx: 62, vy: 42, g: 7, dmg: 140, fall: 90, kd: 1, dvx: 40, dvy: 80, stop: 12 } },
+  ganchor: { name: '錨爪', cat: 'heavy', w: 320, h: 360, thr: { vx: 62, vy: 42, g: 7, dmg: 140, fall: 90, kd: 1, dvx: 40, dvy: 80, stop: 12 } },
   // ---- 螺蟹的海螺殼（揹在身上的、脫殼丟出去的、光溜溜太久沖上來的；不會從天上掉）。誰都舉得起來丟，螺蟹蹲上去就套回身上（sim/shell.js）----
   conch: { name: '海螺殼', cat: 'heavy', w: 260, h: 400, roll: 1,
     thr: { vx: 64, vy: 44, g: 7, dmg: 100, fall: 80, kd: 1, dvx: 38, dvy: 72, stop: 11 } },

@@ -15,9 +15,9 @@ const GAP = 9;                    // 普通技連打每下隔幾幀
 const MASH_GAP = 18;              // 連按加段（魚雷、炸彈多一顆）每下隔幾幀
 
 // 頭目的 ai 欄位（quest.js 生頭目時叫）：bs 正在幹嘛（0 挑下一步 1 走到位 2 預告 3 出手 4 喘）、bt 這件事做了幾幀／還剩幾幀、
-// cur 現在這一步（第幾步）、last 上一步、uf 每一步上次出的幀、aaF 下次能對空的幀、cnt 爆甲之後要馬上反擊、mk 盯著誰（coop.js）、mkF 從第幾幀盯、mkD 沒被盯的那個打了多少
+// cur 現在這一步（第幾步）、last 上一步、uf 每一步上次出的幀、la 上次出手的幀、aaF 下次能對空的幀、cnt 爆甲之後要馬上反擊、mk 盯著誰（coop.js）、mkF 從第幾幀盯、mkD 沒被盯的那個打了多少
 export function bossInit(A) {
-  Object.assign(A, { boss: 1, bs: 0, bt: 40, cur: -1, last: -1, uf: Array(SLOTS).fill(-99999), aaF: 0, cnt: 0, mk: -1, mkF: 0, mkD: 0 });
+  Object.assign(A, { boss: 1, bs: 0, bt: 40, cur: -1, last: -1, la: 0, uf: Array(SLOTS).fill(-99999), aaF: 0, cnt: 0, mk: -1, mkF: 0, mkD: 0 });
 }
 
 function rnd(A) {
@@ -60,6 +60,12 @@ function pick(S, A, ph) {
   return 0;
 }
 
+// 一起上的（拼裝巨像的兩隻手，角色表 boss.pair）：同一隊另一隻還活著、正在預告或出手；或也在走位、而且比我久沒出手（輪流，不偏心）
+function partnerBusy(S, f) {
+  return S.p.some((g) => g !== f && g.team === f.team && g.hp > 0 && g.ai && g.ai.boss &&
+    (g.ai.bs === 2 || g.ai.bs === 3 || (g.ai.bs === 1 && (g.ai.la | 0) < (f.ai.la | 0))));
+}
+
 export function bossBits(S, f) {
   const A = f.ai, C = CHARS[f.ch], B = C.boss, o = target(S, f);
   if (!o) return 0;
@@ -82,6 +88,7 @@ export function bossBits(S, f) {
   switch (A.bs) {
     case 0: {                                         // 挑下一步（爆甲之後馬上挑、預告減半）
       if (!A.cnt && A.bt-- > 0) return 0;
+      if (B.pair && partnerBusy(S, f)) return 0;
       A.cur = pick(S, A, ph); A.bs = 1; A.bt = 0;
       return 0;
     }
@@ -93,6 +100,7 @@ export function bossBits(S, f) {
       if (st.z && adz > Z_OK) b |= dz < 0 ? UP : DOWN;
       if (b && ++A.bt < WALK_MAX) return b;
       if (!facing) return tw;                         // 背對著：先轉過來（點一下方向）
+      if (B.pair && partnerBusy(S, f)) return 0;     // 兩隻手一起上：另一隻在預告、出手就等它
       A.bs = 2; A.bt = A.cnt ? st.tell >> 1 : st.tell; A.cnt = 0;
       S.ev.push({ k: 'tell', s: f.i, x: f.x, z: f.z });
       if (st.warn) {
@@ -103,7 +111,7 @@ export function bossBits(S, f) {
     }
     case 2: {                                         // 預告：站著不動
       if (--A.bt > 0) return 0;
-      A.bs = 3; A.uf[A.cur] = S.f; A.last = A.cur;
+      A.bs = 3; A.uf[A.cur] = S.f; A.last = A.cur; A.la = S.f;
       A.q = keysOf(C, st, tw);
       return A.q.shift() || 0;
     }

@@ -113,7 +113,7 @@ import { MAG_L, MAG_H } from './const.js';
 //   被動 lazy { mul }＝坐著、躺著魔力回 mul 倍（竹僧懶）
 //   鵝霸（2026-12-17）：
 //   glide { at, max, fall, vx, zm }＝在空中到 at 幀還按著跳，停在這幀滑翔最多 max 幀：每幀最多往下 fall、往前 vx、按上下往前後 zm；放開或滑完才往下走（展翅撲）
-//   drop 的 miss＝r 內沒有敵人時往前撲多遠（沒寫 1800）
+//   drop 的 miss＝r 內沒有敵人時往前撲多遠（沒寫 1800）；warn [寬, 前後]＝鎖定那一刻落點地上亮一塊（warn 事件，拼裝巨像拍地）
 //   flock { at, gap, lanes, back, v, y, w, h, dmg, fall }＝從 at 幀起每 gap 幀從背後 back 遠放一隻鵝（穿人、每人打一次），前後照 lanes 一條一條錯開，往前 v 衝過全場（鵝群過境）
 //   hits 的 scare 1＝打中（沒打倒的話）被打的人轉過去背對出手的人（嘎嘎威嚇；背對就擋不到，要按方向轉回來）
 //   被動 grudge { t, dmg, run }＝最後一個打到我的人記仇 t 幀（f.pv＝他的編號＋1、f.pt＝還剩幾幀）：打他傷害 dmg%、朝他跑多 run‰（他再打我重算，換人打就改記）

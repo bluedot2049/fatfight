@@ -104,7 +104,7 @@ export class Hud {
   // 讀取時先要一次會用到的字：思源宋體是分包下載的，招式名第一次出現才抓的話會頓一下、字還會跳。回傳字載好的 promise（頭像 main.js boot 一隻隻拍）
   warm() {
     const names = Object.values(CHARS).flatMap((c) => [c.name, c.full, ...(c.say ? [c.say.in[0], c.say.win[0], c.say.lose[0]] : []), c.blurb || '', c.card?.type || '', c.card?.attr || '', ...c.specials.map((s) => s.name), ...c.supers.map((s) => s.name)]).join('');
-    const text = names + Object.values(QUESTS).map((q) => q.name + (q.bossName || '') + (q.bossSay || '') + (q.rageName || '')).join('') + '連擊傷害第一二三四五回合開打勝平手破防超必殺練習木樁選角色好了等對方力距速定發動關海底沉船前進接關按繼續分數歸零頭目出局過結束電腦'
+    const text = names + Object.values(QUESTS).map((q) => q.name + (q.bossName || '') + (q.bossSay || '') + (q.rageName || '') + (q.waveName || []).join('')).join('') + '機械連擊傷害第一二三四五回合開打勝平手破防超必殺練習木樁選角色好了等對方力距速定發動關海底沉船前進接關按繼續分數歸零頭目出局過結束電腦'
       + CARDS.map((c) => c.name + c.ico + c.note).join('') + '選一張卡拿了疊第數值性質觸發規則專屬合體搖桿左右';
     let fonts = Promise.resolve();
     try {
@@ -382,12 +382,20 @@ export class Hud {
     if (kon !== q.kon) { q.kon = kon; this.root.classList.toggle('kon', kon); }   // 選卡、選路時藏起頭上的血條、浮字、提示
     const boss = S.boss >= 0 ? S.p[S.boss] : null, bel = $('.boss', this.root);
     // 一起上的頭目（營火三冒險者）：一條血條算三個人加起來的，名字照關卡表的 bossName
-    const pack = boss && boss.pack ? S.p.filter((f) => f.pack && f.team === boss.team) : null;
-    const bmax = pack ? pack.reduce((a, f) => a + f.mhp, 0) : boss ? boss.mhp : 1, bhp = pack ? pack.reduce((a, f) => a + Math.max(0, f.hp), 0) : boss ? Math.max(0, boss.hp) : 0;
+    const pack = boss && boss.pack ? S.p.filter((f) => f.pack && f.team === boss.team && !!f.metal === !!boss.metal) : null;
+    let bmax = pack ? pack.reduce((a, f) => a + f.mhp, 0) : boss ? boss.mhp : 1, bhp = pack ? pack.reduce((a, f) => a + Math.max(0, f.hp), 0) : boss ? Math.max(0, boss.hp) : 0;
+    const QQ = S.quest && QUESTS[S.quest];
+    if (pack && QQ?.colossus && !boss.metal) {                       // 最終關：四隻手合算一條（還沒上場的那一對算滿血）
+      const W = QQ.boss.waves, per = boss.mhp, live = S.p.filter((f) => f.pack && f.team === boss.team && f.hp > 0 && f.gone !== 2);
+      bmax = per * W.reduce((a, w) => a + w.length, 0);
+      bhp = live.reduce((a, f) => a + f.hp, 0) + per * W.slice(S.wave + 1).reduce((a, w) => a + w.length, 0);
+    }
     const bon = !!boss && (pack ? pack.some((f) => f.gone !== 2) : boss.gone !== 2) && !(S.duel && S.ph === 'intro');   // 單挑：開場報完名字才出血條
-    if (bon !== q.bon) {
-      q.bon = bon; bel.classList.toggle('on', bon);
-      if (bon) { setPal(bel, boss.ch); $('.bn b', bel).textContent = (pack && QUESTS[S.quest]?.bossName) || CHARS[boss.ch].full; q.btr = bmax; }
+    // 最終關第二段：一隻寫「機械＋角色名」，兩人打（兩隻）寫關卡表的第二段名字
+    const bnm = !bon ? '' : boss.metal ? (pack?.length > 1 ? QQ.waveName?.[S.wave] || '機械版的你' : '機械' + CHARS[boss.ch].name) : (pack && QQ?.bossName) || CHARS[boss.ch].full;
+    if (bon !== q.bon || bnm !== q.bnm) {
+      q.bon = bon; q.bnm = bnm; bel.classList.toggle('on', bon);
+      if (bon) { setPal(bel, boss.ch); $('.bn b', bel).textContent = bnm; q.btr = bmax; }
       bel.classList.toggle('duel', !!S.duel);
     }
     if (bon) {
@@ -578,8 +586,8 @@ export class Hud {
   bossIntro(S, e) {
     const el = $('.bossin', this.root), f = S.p[e.s], Q = QUESTS[S.quest], c = CHARS[f.ch];
     setPal(el, f.ch);
-    $('.pl', el).textContent = `${Q.name}・頭目`;
-    $('.nm', el).innerHTML = gt(c.full, { sw: 0.05, k: 0.06 });
+    $('.pl', el).textContent = Q.tag || `${Q.name}・頭目`;
+    $('.nm', el).innerHTML = gt(e.name || c.full, { sw: 0.05, k: 0.06 });
     $('.say', el).textContent = e.say ? `「${e.say}」` : '';
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
     this.bion = true;

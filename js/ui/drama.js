@@ -207,3 +207,29 @@ export function boss(t) {
 export function rage(t) { slash(t, 0.8); bigGong(t + 0.12, 1.2, 120, 2); guitar(t + 0.12, 38, 1.3, 1); cymbal(t + 0.12, 0.9, 1); }
 // 小一點的一聲匡（接關、復活）
 export function gong(t) { bigGong(t, 0.7, 155, 1.2); cymbal(t, 0.5, 0.35); }
+
+// ── 結局（最終關打完，ui/ending.js）──
+// 開幕：堂鼓滾上來、一聲大鑼、鈸
+export function endOpen(t) {
+  roll(t, 0.7, (x, k) => drum(x, 0.3 + 0.7 * k, 90), 0.14, 0.04);
+  bigGong(t + 0.72, 1.2, 140, 2.4); cymbal(t + 0.72, 0.9, 1.2);
+}
+// 一隻跳上台：一聲板、一聲小鑼，k 越後面越高
+export function endPop(t, k = 0) { clapper(t, 0.7); smallGong(t + 0.04, 0.45, 560 + k * 36); }
+// 玩家落在正中間：一刀＋大鑼＋吉他＋嗩吶往上一串
+export function endWin(t) {
+  slash(t, 0.7);
+  bigGong(t + 0.05, 1.3, 150, 2.4); cymbal(t + 0.05, 1.1, 1.4); drum(t + 0.05, 1.2, 100); guitar(t + 0.05, 40, 2, 0.9);
+  return suona(t + 0.1, [[74, 0.12], [76, 0.12], [79, 0.12], [81, 0.16], [86, 0.9]], 0.9);
+}
+// 跑名單：嗩吶慢慢吹一段五聲音階，底下吉他長和弦
+export function endSong(t) {
+  const N = [[69, 0.5], [72, 0.5], [74, 0.9], [76, 0.4], [74, 0.4], [72, 0.9], [69, 0.5], [67, 0.5], [69, 1.4], [0, 0.4],
+    [72, 0.5], [74, 0.5], [76, 0.9], [79, 0.4], [76, 0.4], [74, 0.9], [72, 0.5], [74, 0.5], [69, 1.8]];
+  let x = t;
+  for (const [i, r] of [[0, 45], [3.8, 41], [7.4, 43], [11.2, 45]]) guitar(t + i, r, 3.4, 0.45);
+  x = suona(t, N, 0.75);
+  return x;
+}
+// 「完」：重鑼、鈸，小鑼收
+export function endFin(t) { bigGong(t, 1.35, 132, 3); cymbal(t, 1, 1.6); drum(t, 1.2, 80); smallGong(t + 0.5, 0.5, 600); }

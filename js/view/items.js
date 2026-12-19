@@ -7,6 +7,7 @@ import { kit, merge, owned, release } from './kit.js';
 import { tagInkAll } from './inkline.js';
 import { ITEMS, ITEM_LIFE } from '../sim/items.js';
 import { movesOf } from '../sim/card.js';
+import { partMesh } from './models-boss.js';
 
 const U = 1 / 1000;
 
@@ -71,6 +72,26 @@ const LOOK = {
     q.ball(0.1, '#5a4636', 0.16, -0.22, -0.2, { sy: 0.6, line: false });       // 沾著的土（兩小撮，怎麼滾停下來都不怪）
     q.ball(0.08, '#5a4636', -0.26, 0.08, 0.2, { sy: 0.6, line: false });
     q.ball(0.06, '#4a8a4e', -0.24, 0.16, 0.22, { sy: 0.7, line: false });      // 一撮草
+  },
+  // 伐木號的圓木：橫躺、長軸朝前後（往左右滾），樹皮深褐、兩頭切口淺色一圈年輪。繞中心滾（pivot，半徑 rr）
+  // 拼裝巨像的手打斷掉下來的零件：工具躺平
+  gbit(k, g) { g.add(partMesh('gbit')); },
+  gsaw(k, g) { g.add(partMesh('gsaw')); },
+  gplate(k, g) { g.add(partMesh('gplate')); },
+  ganchor(k, g) { g.add(partMesh('ganchor')); },
+  log(k, g) {
+    const pv = new THREE.Group();
+    pv.position.y = 0.17;
+    g.add(pv);
+    g.userData.pivot = pv; g.userData.rr = 0.17;
+    const q = kit(pv);
+    q.caps(0.17, 0.5, '#6a4a2e', 0, 0, 0, { rx: Math.PI / 2 });
+    for (const s of [-1, 1]) {                                                  // 切口：淺色一圈露出圓頭外面、中間深一點的年輪
+      q.ball(0.155, '#e0bc84', 0, 0, s * 0.4, { sz: 0.3, line: false });
+      q.ball(0.07, '#b8905a', 0, 0, s * 0.44, { sz: 0.2, line: false });
+    }
+    q.ball(0.06, '#4a8a4e', 0.1, 0.12, 0.1, { sy: 0.6, line: false });          // 一撮青苔
+    q.box(0.05, 0.03, 0.5, '#4e3420', -0.12, 0.1, 0, { line: false });          // 樹皮裂紋
   },
   // 螺蟹的海螺殼：躺著的樣子（殼口朝 +x、尖頂朝 -x）。揹在螺蟹身上的時候 models.js 轉過來放大
   conch(k) {
@@ -240,7 +261,7 @@ export class ItemView {
           if (I.cat === 'light') { o.g.rotation.set(0, 0, o.spin); o.g.position.y += 0.2; }
           else R.rotation.set(0, 0, o.spin * (I.roll ? 1 : 0.35));
         } else if (I.cat === 'light') { o.g.rotation.set(0, 0.3, Math.PI / 2); o.g.position.y += 0.05; }   // 武器躺在地上
-        else { R.rotation.set(0, 0, I.roll ? o.spin : 0); if (I.roll) o.spin -= q.vx * U * dt * 60 / (R === o.g ? 0.2 : 0.38); }
+        else { R.rotation.set(0, 0, I.roll ? o.spin : 0); if (I.roll) o.spin -= q.vx * U * dt * 60 / (o.g.userData.rr || (R === o.g ? 0.2 : 0.38)); }
         o.sh.visible = q.hold < 0;
         o.sh.position.set(q.x * U, 0.004, q.z * U);
         const s = Math.max(0.3, 1 - q.y * U * 0.4) * I.w * U * 1.1;

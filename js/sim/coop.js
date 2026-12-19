@@ -69,7 +69,7 @@ export function coopPost(S, boss, hp0) {
   else if (S.f - (A.mkF | 0) >= MARK_T) to = ps.find((o) => o.i !== A.mk).i;
   if (to >= 0 && to !== A.mk) {
     A.mk = to; A.mkF = S.f; A.mkD = 0;
-    A.bs = Math.min(A.bs, 1);                          // 換人：正在走位、挑招的重挑；預告、出手照完
+    if (A.bs === 1) A.bt = 0;                          // 換人：正在走位的重新走（target 看 mk）；預告、出手、喘照完
     S.ev.push({ k: 'mark', s: boss.i, d: to });
   }
 }

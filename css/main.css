@@ -370,6 +370,10 @@ body:not(:has(#menu.title:not([hidden]))) #a2hs { display: none; }   /* 沒按�
 .side .sw::before { content: ''; width: 20px; height: 23px; clip-path: var(--hex); background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, .7) 0 12%, transparent 40%), var(--sw); }
 .side .sw.on { color: var(--ivory); border-color: rgba(230, 211, 160, .8); background: rgba(40, 26, 14, .8); }
 .side .sw kbd { order: 2; }
+.side .sw span { white-space: nowrap; }
+.side .cols:has(.sw:nth-child(3)) { gap: 6px; }   /* 開了鋼色：三個色票 */
+.side .cols:has(.sw:nth-child(3)) .sw { padding-right: 6px; gap: 4px; letter-spacing: .04em; }
+.side .state { flex-shrink: 0; white-space: nowrap; }
 .side .okm, .side .wt { font-size: 16px; }
 .side .okm { color: var(--ivoryc); padding: 5px 16px 4px; letter-spacing: .2em; background: linear-gradient(var(--wine), var(--wine2)); clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%, 7px 50%); }
 .side .wt { font-weight: 500; letter-spacing: .2em; color: var(--dim); animation: breathe 2s ease-in-out infinite; }

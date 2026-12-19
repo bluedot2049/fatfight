@@ -6,6 +6,7 @@ import { TRAPS } from './traps.js';
 import { movesOf, charOf } from './card.js';
 import { spawnItem, rnd } from './item.js';
 import { dirX } from './input.js';
+import { zNear, zFar } from './const.js';
 
 // 走到這段：上一段的機關收掉，擺這段的（關卡表 traps [種類, 離這段左邊多遠, 前後]）
 export function placeTraps(S, sec) {
@@ -22,6 +23,74 @@ export function trapsStep(S) {
     const T = TRAPS[q.k];
     if (q.k === 'current') current(S, q, T);
     else if (q.k === 'gun') gun(S, q, T);
+    else if (q.k === 'rocks') rocks(S, q, T);
+    else if (q.k === 'belt') belt(S, q, T);
+  }
+}
+
+// 落石：每個玩家腳邊挑一點亮圈（頭目的 warn 事件，view 畫地上的範圍）→ warn 幀後從頂上掉一塊下來（算頭目丟的）
+function rocks(S, q, T) {
+  q.t++;
+  const c = q.t - T.first, own = S.p[S.boss];
+  if (c < 0 || !own || own.hp <= 0) return;
+  const m = c % T.every;
+  if (m === 0) {
+    q.sp = [];
+    for (const f of S.p) {
+      if (f.pl < 0 || f.hp <= 0 || f.gone) continue;
+      const x = Math.max(S.lo + 600, Math.min(S.hi - 600, f.x + (rnd(S) % (2 * T.spread)) - T.spread));
+      const z = Math.max(zFar(S) + 200, Math.min(zNear(S) - 200, f.z + (rnd(S) % 600) - 300));
+      q.sp.push([x, z]);
+      S.ev.push({ k: 'warn', s: own.i, x, z, w: T.w, zr: T.zr, t: T.warn });
+    }
+    if (q.sp.length) S.ev.push({ k: 'trap', id: q.id, tk: q.k, ph: 1, dir: 1 });
+  } else if (m === T.warn && q.sp) {
+    for (const [x, z] of q.sp) {
+      const old = S.it.filter((it) => it.fall === q.id && it.hold < 0 && !it.harm);
+      if (old.length >= T.max) { const o = old[0]; S.ev.push({ k: 'igone', id: o.id, x: o.x, z: o.z }); S.it = S.it.filter((it) => it !== o); }
+      const r = spawnItem(S, T.k, x, z, T.y);
+      r.harm = 1; r.by = own.i; r.team = own.team; r.hb = 0; r.t = 0; r.fall = q.id;
+    }
+    q.sp = null;
+    S.ev.push({ k: 'trap', id: q.id, tk: q.k, ph: 2, dir: 1 });
+  }
+}
+
+// 輸送帶：q.dir＝第一條往哪邊（第二條反過來）、q.on 1 燈閃（開出來、要換方向）2 在動。站在帶子上的人和地上的東西被送過去
+function belt(S, q, T) {
+  q.t++;
+  if (q.t === 1) { q.on = 1; S.ev.push({ k: 'trap', id: q.id, tk: q.k, ph: 1, dir: q.dir }); }
+  if (q.t < T.first) return;
+  const c = (q.t - T.first) % T.every;
+  if (q.t === T.first) { q.on = 2; S.ev.push({ k: 'trap', id: q.id, tk: q.k, ph: 2, dir: q.dir }); }
+  else if (c === T.every - T.warn) { q.on = 1; S.ev.push({ k: 'trap', id: q.id, tk: q.k, ph: 1, dir: -q.dir }); }
+  else if (c === 0) { q.dir = -q.dir; q.on = 2; S.ev.push({ k: 'trap', id: q.id, tk: q.k, ph: 2, dir: q.dir }); }
+  const lane = (z) => T.lanes.findIndex(([zc, r]) => Math.abs(z - zc) <= r);
+  const dirOf = (i) => (i === 0 ? q.dir : -q.dir);
+  // 送一個炸藥桶過來（輪流兩條，從上游那頭）
+  if ((q.t - T.first) % T.gap === 0 && S.it.filter((it) => it.belt === q.id).length < T.max) {
+    const i = (q.n = (q.n | 0) + 1) & 1, d = dirOf(i);
+    const it = spawnItem(S, T.k, d > 0 ? S.lo + T.end + 300 : S.hi - T.end - 300, T.lanes[i][0], 0);
+    it.belt = q.id;
+    S.ev.push({ k: 'trap', id: q.id, tk: q.k, ph: 3, dir: d, x: it.x, z: it.z });
+  }
+  for (const f of S.p) {
+    if (f.gone >= 2 || f.y > 0 || f.air || f.act === 'grab' || f.act === 'grabbed' || f.act === 'fall') continue;
+    const i = lane(f.z);
+    if (i < 0) continue;
+    const w = charOf(f).w;
+    f.x = Math.max(S.lo + w, Math.min(S.hi - w, f.x + dirOf(i) * T.v));
+  }
+  for (const it of [...S.it]) {
+    if (it.hold >= 0 || it.y > 0 || it.vy !== 0 || it.harm) continue;
+    const i = lane(it.z);
+    if (i < 0) continue;
+    const d = dirOf(i);
+    it.x += d * T.v;
+    if (it.belt === q.id && (d > 0 ? it.x > S.hi - T.end : it.x < S.lo + T.end)) {   // 送到盡頭：掉進回收口
+      S.ev.push({ k: 'igone', id: it.id, x: it.x, z: it.z });
+      S.it = S.it.filter((o) => o !== it);
+    }
   }
 }
 

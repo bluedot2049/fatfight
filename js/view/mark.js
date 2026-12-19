@@ -21,7 +21,7 @@ export function markOf(S, p) {
 // 穿第二套色嗎：選角選的（p.col，防確定＝換色）；同一隻角色前面的格子已經穿這套了，就換另一套。雜兵、闖關專用的角色不算
 export function isAlt(S, p) {
   if (p.mini || CHARS[p.ch]?.npc) return false;
-  const want = !!p.col;
+  const want = p.col === 1;   // 2＝鋼色（打完最終關解鎖），不算換色
   return S.p.some((o, j) => j < p.i && o.ch === p.ch && !o.mini && isAlt(S, o) === want) ? !want : want;
 }
 

@@ -20,6 +20,8 @@ const k0 = (k) => keyName(KEYMAP[0][k][0]);
 // 打倒過哪幾隻（存在這台電腦上，不進 sim）
 const KEY = 'fatfight.boss';
 export function bossCleared() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } }
+// 鋼色（機械皮膚）：用哪隻打完最終關就開哪隻（存成 'final:角色'）；網址 ?metal 全開（測試）
+export function metalOpen(ch) { return !!ch && (/[?&]metal\b/.test(location.search) || bossCleared().includes('final:' + ch)); }
 export function bossClear(id) { const l = bossCleared(); if (!l.includes(id)) { l.push(id); try { localStorage.setItem(KEY, JSON.stringify(l)); } catch {} } }
 
 function slots() {
@@ -30,15 +32,19 @@ function slots() {
   });
 }
 
-// ch：自己選的角色；done(關卡 id)；back()
-export function bossScreen({ ch, done, back, sel = 0 }) {
+// ch：自己選的角色；done(關卡 id)；back()；seal(cur)：按防開印記（ui/seal.js）
+// 最終關（quests/bosses.js final）：四隻都擊破才開（網址加 ?finalboss 直接開，測試用）。開了之後中間自己的頭像變成入口，cur 4＝中間
+const FINAL = 4, OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
+export function bossScreen({ ch, done, back, seal, sel = 0 }) {
   const S = slots(), won = bossCleared();
-  let cur = Math.max(0, Math.min(S.length - 1, sel));
+  const fin = QUESTS.final && (S.every((s) => s.id && won.includes(s.id)) || /[?&]finalboss/.test(location.search));
+  let cur = fin && sel === FINAL ? FINAL : Math.max(0, Math.min(S.length - 1, fin && !won.includes('final') && sel < S.length && won.includes(S[sel].id) ? FINAL : sel));
   const slotHtml = (s, i) => `<div class="bs-slot ${s.at}${s.id ? '' : ' lock'}${won.includes(s.id) ? ' won' : ''}" data-tap="${i}" style="--i:${i}">
       <i class="pic">${s.id ? `<img src="${portraitURL(s.ch)}" alt="">` : `${magicCircle({ seed: 'boss' + i, runes: 8, star: 5 })}<b>？</b>`}</i>
       <span class="nm">${s.id ? CHARS[s.ch].name : '？？？'}</span><small>${s.place}</small>${won.includes(s.id) ? '<em>擊破</em>' : ''}</div>`;
   const keys = () => (device.touch ? '' : `<span>${kbd(k0('up'), k0('down'), k0('left'), k0('right'))}選</span><span>${kbd(k0('A'))}挑戰</span>`);
   const pick = (i) => {
+    if (i === FINAL) { play('ok'); done('final', FINAL); return; }
     const s = S[i];
     if (!s.id) { play('back'); return; }
     play('ok');
@@ -52,23 +58,28 @@ export function bossScreen({ ch, done, back, sel = 0 }) {
         <div class="bs-h">${gt('選頭目', { sw: 0.05, k: 0.06 })}</div>
         <div class="bs-grid">
           ${S.map(slotHtml).join('')}
-          <div class="bs-me"><i class="pic"><img src="${portraitURL(ch)}" alt=""></i><span class="nm">${CHARS[ch].name}</span></div>
+          <div class="bs-me${fin ? ' fin' : ''}${won.includes('final') ? ' won' : ''}"${fin ? ` data-tap="${FINAL}"` : ''}><i class="pic"><img src="${portraitURL(ch)}" alt=""></i><span class="nm">${CHARS[ch].name}</span>${fin ? '<small>最終關</small>' : ''}${won.includes('final') ? '<em>擊破</em>' : ''}</div>
         </div>
         <p class="bs-info"></p>
         <p class="foot">${keys()}<span class="kbtn" data-back data-orn="sub">${kbd(k0('J'))}返回</span></p>
+        ${seal ? `<span class="kbtn bs-sealbtn" data-tap="seal" data-orn="sub">${device.touch ? '' : kbd(k0('D'))}印記</span>` : ''}
       </div>`,
     update: (root) => {
       root.querySelectorAll('.bs-slot').forEach((el, i) => el.classList.toggle('sel', i === cur));
+      root.querySelector('.bs-me').classList.toggle('sel', cur === FINAL);
+      if (cur === FINAL) { root.querySelector('.bs-info').textContent = `最終關　${QUESTS.final.bossName}　小灰人開的機甲，四隻頭目的零件拼的`; return; }
       const s = S[cur];
       root.querySelector('.bs-info').textContent = s.id ? `${CHARS[s.ch].full}　${CHARS[s.ch].blurb}` : `${s.place}：頭目還在造`;
     },
-    onKey: (nav) => {
-      const to = AT.indexOf(nav);
+    onKey: (nav, p, code) => {
+      if (seal && KEYMAP.some((m) => m.D.includes(code))) { play('ok'); seal(cur); return; }
+      let to = AT.indexOf(nav);
+      if (fin && to >= 0 && (cur === FINAL ? false : OPP[AT[cur]] === nav)) to = FINAL;   // 最終關開了：從一格往中間按就到中間，中間再往那邊按到那一格
       if (to >= 0) { if (to !== cur) { cur = to; play('move'); scr.refresh?.(); } return; }
       if (nav === 'ok') pick(cur);
       else if (nav === 'back') { play('back'); back(); }
     },
-    tap: (v) => { const i = +v; if (i === cur) pick(i); else { cur = i; play('move'); scr.refresh?.(); } },
+    tap: (v) => { if (v === 'seal') { play('ok'); seal(cur); return; } const i = +v; if (i === cur) pick(i); else { cur = i; play('move'); scr.refresh?.(); } },
   };
   return scr;
 }

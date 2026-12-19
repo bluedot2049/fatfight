@@ -204,8 +204,8 @@ export function itemsStep(S) {
         if (hard) S.ev.push({ k: 'iland', id: q.id, x: q.x, z: q.z, ik: q.k });
       }
     } else {
-      const fr = I.roll ? 15 : 12;                     // 地上滑：會滾的滑比較遠
-      q.vx = ((q.vx * fr) / 16) | 0; q.vz = ((q.vz * fr) / 16) | 0;
+      const fr = I.fr32 || (I.roll ? 30 : 24);           // 地上滑：會滾的滑比較遠（每幀剩幾 / 32；圓木 31）
+      q.vx = ((q.vx * fr) / 32) | 0; q.vz = ((q.vz * fr) / 32) | 0;
       if (Math.abs(q.vx) < 22) q.harm = 0;
       q.t++;
       // 對戰放太久會消失；闖關擺的留著

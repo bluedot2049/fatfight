@@ -86,7 +86,7 @@ export function newQuest(chars, id, opt = {}) {
   });
   placeItems(S, sec);
   placeTraps(S, sec);
-  if (Q.duel) { S.duel = 1; S.wave = 0; S.pend = sec.waves[0].map((e) => ({ ...e })); while (S.pend.length) { S.st = 0; spawnNext(S); } S.ev = []; }
+  if (Q.duel) { S.duel = 1; S.wave = 0; S.pend = sec.waves[0].map((e) => ({ ...e })); while (S.pend.length) { S.st = 0; spawnNext(S); } S.ev = []; S.wt = (Q.waveWait || [])[1] ?? S.wt; }
   return S;
 }
 
@@ -102,7 +102,7 @@ export function questStep(S) {
   const Q = QUESTS[S.quest];
   if (S.ph === 'intro') {
     S.pt++;
-    if (S.pt === 1) S.ev.push(Q.duel ? { k: 'boss', s: S.boss, name: '', say: Q.bossSay || '' } : { k: 'stage', n: Q.no, name: Q.name });   // 單挑：開場就是頭目報名字
+    if (S.pt === 1) S.ev.push(Q.duel ? { k: 'boss', s: S.boss, name: Q.bossName || '', say: Q.bossSay || '' } : { k: 'stage', n: Q.no, name: Q.name });   // 單挑：開場就是頭目報名字
     if (S.pt >= (Q.duel ? DUEL_INTRO : 100)) { S.ph = 'fight'; S.pt = 0; S.secF = S.f; S.ev.push({ k: 'fight' }); }
     return;
   }
@@ -193,6 +193,7 @@ function lifeCycle(S) {
       if (pack) for (const g of pack) if (g.ai) g.ai.lv = Math.min(LV_MAX, g.ai.lv + 1);
       S.ev.push({ k: f.pl >= 0 ? 'die' : 'kill', s: f.i, x: f.x, z: f.z, boss: (pack ? !pack.length : f.i === S.boss) ? 1 : 0 });
       // 雜兵每倒幾隻掉一個吃的（從身上彈出來）
+      if (CHARS[f.ch].drop) { const q = spawnItem(S, CHARS[f.ch].drop, f.x, f.z, 500); q.vy = 50; }   // 拼裝巨像的手：打斷了零件掉下來
       const food = QUESTS[S.quest].food;
       if (f.pl < 0 && food && ++S.kills % DROP_EVERY === 0) { const q = spawnItem(S, food[(S.kills / DROP_EVERY | 0) % food.length], f.x, f.z, 400); q.vy = 45; }
     }
@@ -250,10 +251,11 @@ function progress(S, Q) {
   if (S.wt > 0) { S.wt--; return; }
   if (S.wave + 1 < sec.waves.length) {
     S.wave++;
-    S.pend = sec.waves[S.wave].map((e) => ({ ...e }));
+    // mirror：照場上每個玩家的角色各生一隻（最終關第二段「機械版的你」，兩個人打就兩隻）
+    S.pend = sec.waves[S.wave].flatMap((e) => (e.mirror ? players(S).map((p, k) => ({ ...e, ch: p.ch, mirror: p.i, z: k ? 700 : -700, x: e.x + k * 900 })) : [{ ...e }]));
     const minis = S.pend.filter((e) => e.mini), add = minis.length ? (S.pend.some((e) => e.boss) ? ADD_BOSS_BY_N : ADD_BY_N)[Math.min(S.np, ADD_BY_N.length - 1)] : 0;
     for (let k = 0; k < add; k++) { const e = minis[k % minis.length]; S.pend.push({ ...e, side: e.side === 'L' ? 'R' : 'L' }); }
-    S.st = 0; S.wt = 50;
+    S.st = 0; S.wt = (Q.waveWait || [])[S.wave + 1] ?? 50;   // 這一波打完到下一波隔多久（關卡表 waveWait，沒寫 50）
     return;
   }
   const then = !Q.duel && S.sec + 1 < FLOORS ? 'go' : 'clear';
@@ -371,10 +373,23 @@ function spawnNext(S) {
   for (let k = 0; k < (e.cards | 0); k++) { const id = draw(S, f, 1)[0]; if (id) addCard(S, f, id); }   // 精英帶卡（照它自己的卡池抽）
   if (e.carry) giveItem(S, f, e.carry);               // 扛著東西進場（海牛員工）
   if (e.rage) f.rage = 1;                             // 血剩一半進第二階段（questStep）
+  if (e.mirror != null) {                             // 機械版的你：照那個玩家的角色（帶的卡也一樣），血不照人數放大；開局魔力一半
+    f.metal = 1; f.hp = f.mhp = e.hp; f.mp = MP >> 1;
+    const src = S.p[e.mirror];
+    if (src && src.ck) f.ck = src.ck;
+  }
+  if (e.sky) {                                        // 從上面跳下來（駕駛艙打破）
+    f.act = 'air'; f.t = 0; f.air = 1; f.y = 2800; f.vy = 0;
+    S.ev.push({ k: 'cockpit', s: slot, x: f.x, z: f.z });
+  }
   if (e.pack) f.pack = 1;                             // 一起上的頭目：共用帶頭權（ai.js packTok）
   f.ai = newAI(e.lv, (S.seed ^ Math.imul(S.f + 1, 0x9e3779b1) ^ Math.imul(slot + 1, 0x85ebca6b)) >>> 0, f.mini);
   if (C.boss) bossInit(f.ai);                         // 單挑頭目：照套路出招（bossai.js）
   S.p[slot] = f;
-  if (e.boss && !(e.pack && S.boss >= 0 && S.p[S.boss]?.pack && S.p[S.boss].gone !== 2)) { S.boss = slot; S.ev.push({ k: 'boss', s: slot, name: e.pack ? QUESTS[S.quest].bossName : '', say: QUESTS[S.quest].bossSay || '' }); }   // 一起上的只報第一個
+  if (e.boss && !(e.pack && S.boss >= 0 && S.p[S.boss]?.pack && S.p[S.boss].gone !== 2)) {   // 一起上的只報第一個；單挑打到一半才上來的（最終關換手）只出緞帶
+    S.boss = slot;
+    const Q = QUESTS[S.quest];
+    S.ev.push(S.duel && S.ph === 'fight' ? { k: 'boss', s: slot, name: (Q.waveName || [])[S.wave] || CHARS[e.ch].full } : { k: 'boss', s: slot, name: e.pack ? Q.bossName : '', say: Q.bossSay || '' });
+  }
   S.ev.push({ k: 'spawn', s: slot });
 }

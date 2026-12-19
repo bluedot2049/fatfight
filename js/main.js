@@ -6,7 +6,7 @@ import { View } from './view/view.js';
 import { Hud } from './ui/hud.js';
 import { Keyboard } from './ui/keys.js';
 import { Menu, selectScreen, moveListHtml, moveListTab, keysHtml } from './ui/menu.js';
-import { KEYMAP, keyName, device, navOf } from './ui/keys.js';
+import { KEYMAP, keyName, device, navOf, btnName } from './ui/keys.js';
 import { Touch } from './ui/touch.js';
 import { onTap } from './ui/tap.js';
 import { fullscreenButton } from './ui/screen.js';
@@ -27,7 +27,9 @@ import { KIND } from './sim/route.js';
 import { cardList } from './sim/card.js';
 import { ORDER, QUESTS } from './sim/quests/index.js';
 import { BOSS_ORDER } from './sim/quests/bosses.js';
-import { bossScreen, bossClear } from './ui/bosssel.js';
+import { bossScreen, bossClear, metalOpen } from './ui/bosssel.js';
+import { sealScreen, sealRow, sealCode } from './ui/seal.js';
+import { Ending } from './ui/ending.js';
 import { LV_MAX } from './sim/ai.js';
 import { CHARS } from './sim/chars/index.js';
 import { LEFT, RIGHT, BD, BJ, BS } from './sim/const.js';
@@ -124,7 +126,8 @@ function setMovesOn(on) {
   try { localStorage.setItem(MOVES_KEY, on ? '1' : '0'); } catch {}
 }
 const DUMMY = ['站著', '蹲著', '防禦', '一直跳', '由 P2 操作', '電腦'];
-const OVER_SHOW = 270;     // 打完幾幀才出結果選單（勝利台詞、笑念得完）
+const OVER_SHOW = 270;
+const POD_AT = 70;        // 最終關打完第幾幀逃生艙飛走（view/colossus.js 同一個數）     // 打完幾幀才出結果選單（勝利台詞、笑念得完）
 const TRAIN_CPU = 3;        // 練習的電腦對手用幾級
 const MATE_LV = LV_MAX;     // 線上闖關朋友斷線，電腦接手用幾級
 // 聲音偏左偏右：場上的 x（公釐）離鏡頭中心多遠
@@ -179,11 +182,12 @@ function loop(now) {
   }
   if (G.mode === 'select') cards3d?.render(dt);       // 選角整頁都是介面蓋住，場地不用畫
   else if ((G.mode === 'title' || G.mode === 'room') && poster) poster.render(dt);   // 標題、房間：海報
+  else if (G.ending) G.ending.render(dt);           // 最終關打完的結局：自己的戲台（sim 照樣在 over 裡走，線上兩邊不卡）
   else if (G.mode !== 'load') view.render(G.S, G.events, dt);   // load：讀取卡蓋著，prewarm 自己畫
-  if (G.mode === 'fight') { hud.update(G.S, dt); if (!G.paused) sfxState(G.S, panOf); }
+  if (G.mode === 'fight' && !G.ending) { hud.update(G.S, dt); if (!G.paused) sfxState(G.S, panOf); }
   view.setLift(touch.on && G.mode === 'fight' ? 0.06 : 0);
   touch.sync({
-    fight: G.mode === 'fight' && !G.paused && !menu.open && overlay.hidden,
+    fight: G.mode === 'fight' && !G.paused && !menu.open && overlay.hidden && !G.ending,
     // 結果畫面的鍵盤返回不做事（打完還在連按跳），左上角那顆走 tapBack
     back: !overlay.hidden || (menu.open && (!!menu.cur.tapBack || (!!(menu.cur.back || menu.cur.onKey) && !/result|title/.test(menu.cur.cls || '')))),
     ch: G.mode === 'fight' ? mine()?.ch : '',
@@ -205,7 +209,21 @@ function tick() {
     step(G.S, b0, b1);
     for (const e of G.S.ev) G.events.push({ ...e, f: G.S.f });
   }
+  // 最終關（拼裝巨像）打完：場上小灰人坐逃生艙飛走（view/colossus.js 照 pt 畫，這裡響一聲），over 一秒後進結局，結局收掉才出結算
+  const fin = !!QUESTS[G.S.quest]?.colossus && (G.S.ph === 'clear' || (G.S.ph === 'over' && G.S.winner === 0));
+  if (fin && G.S.ph === 'clear' && G.S.pt >= POD_AT && !G.podSnd) { G.podSnd = true; play('endpod'); }
+  if (fin && G.S.ph === 'over' && G.S.pt >= 60 && !G.overShown) { G.overShown = true; startEnding(); return; }
   if (G.S.ph === 'over' && G.S.pt >= OVER_SHOW && !G.overShown) { G.overShown = true; showResult(); music.level(0.3, 1.5); }
+}
+// 結局：玩家照 1P、2P 排，選的色跟著（鋼色）
+function startEnding() {
+  const ps = G.S.p.filter((p) => p.pl >= 0).sort((a, b) => a.pl - b.pl);
+  music.level(0, 0.8);
+  hud.root.style.visibility = 'hidden';
+  G.ending = new Ending(view.renderer, view.ink, {
+    chars: ps.map((p) => p.ch), cols: ps.map((p) => p.col | 0),
+    done: () => { G.ending = null; hud.root.style.visibility = ''; view.fresh(); showResult(); music.level(0.3, 1.5); },
+  });
 }
 
 // 練習對手的按鍵（只在本機用，可以看狀態）：防禦時先轉向 P1 再按住防
@@ -312,7 +330,7 @@ function startFight(c0, c1) {
   G.chars = [c0, c1];
   G.S = dressCols(newMatch(c0, c1, { train: G.kind === 'train', cpu: G.kind === 'cpu' ? G.cpuLv : undefined, items: itemsOn }));
   if (G.kind === 'train' && G.dummy === 5) setCpu(G.S, 1, TRAIN_CPU);
-  G.mode = 'fight'; G.paused = false; acc = 0; G.overShown = false; view.fresh();
+  G.mode = 'fight'; G.paused = false; acc = 0; G.overShown = false; G.podSnd = false; view.fresh();
   hud.show(true); hud.setNames(G.S); hud.setMoves(G.S, 0); hud.showMoves(movesOn);
   hud.net(G.wait && !G.wait.cab ? (G.wait.quick ? '找對手中' : `房間開著等人・${G.wait.code}`) : '');
   document.body.classList.remove('at-title');
@@ -338,9 +356,16 @@ function needLoad(id, then) {
 function toBoss(c0, sel = G.bossSel | 0) {
   G.kind = 'boss'; G.mode = 'select';
   cards3d?.stop();
-  const scr = bossScreen({ ch: c0, sel, done: (id, i) => { G.bossSel = i; startQuest(c0, id); }, back: () => toSelect('boss') });
+  const scr = bossScreen({ ch: c0, sel, done: (id, i) => { G.bossSel = i; startQuest(c0, id); }, back: () => toSelect('boss'), seal: (i) => toSeal(() => toBoss(c0, i)) });
   scr.refresh = () => menu.render();
   menu.show(scr);
+}
+// 印記（ui/seal.js）：看自己的、輸入別台的
+function toSeal(back) {
+  const scr = sealScreen({ back });
+  scr.refresh = () => menu.render();
+  menu.show(scr);
+  scr.mount(menu.root, scr.refresh);
 }
 
 function startQuest(c0, id = ORDER[0], carry = null) {
@@ -349,7 +374,7 @@ function startQuest(c0, id = ORDER[0], carry = null) {
   view.camOffset = 0; view.marks = true;
   G.kind = 'quest'; G.chars = [c0]; G.quest = id; G.side = 0;
   G.S = dressCols(newQuest([c0], id, { seed: (Math.random() * 0x7fffffff) | 0, ...(carry || {}) }));
-  G.mode = 'fight'; G.paused = false; acc = 0; G.overShown = false; view.fresh();
+  G.mode = 'fight'; G.paused = false; acc = 0; G.overShown = false; G.podSnd = false; view.fresh();
   hud.show(true); hud.setNames(G.S); hud.setMoves(G.S, 0); hud.showMoves(movesOn);
   document.body.classList.remove('at-title');
   music.muffle(false); music.level(1); music.battle();
@@ -392,6 +417,8 @@ function cardsLine(S, k, tag = '') {
   const l = f ? cardList(f) : [];
   return l.length ? `<br>${tag}卡 ${l.map(([c, n]) => c.name + (n > 1 ? `×${n}` : '')).join(' ')}` : '';
 }
+// 單挑頭目打贏：結算底下附印記碼（換電腦用）；最終關畫成印章
+const sealLine = (id) => (id === 'final' ? `<br>${sealRow()}` : `<br>印記 <code class="seal-c">${sealCode()}</code>`);
 function showResult() {
   if (G.kind === 'online') {
     const Q = !!G.S.quest, won = Q && G.S.winner === 0;
@@ -401,9 +428,11 @@ function showResult() {
       ? [...(next ? [vote('next', '下一關')] : []), vote('again', '再打一次')]
       : [vote('again', '再來一場'), { label: '換角色', on: () => { G.net.ctl({ t: 'reselect' }); toSelect('online', G.side); } }];
     items.push({ label: '回房間', on: () => toRoom(true) }, { label: '離開', on: toTitle });
+    const duelWon = won && QUESTS[G.S.quest].duel;   // 線上一起打贏頭目：各存各的（自己這隻開鋼色）
+    if (duelWon) { bossClear(G.S.quest); if (G.S.quest === 'final') bossClear('final:' + mine().ch); }
     const sc = (k) => (G.S.score[k] | 0).toLocaleString('en-US');
     const gr = (k) => (G.S.grade?.[k] || []).map((g) => 'SABC'[g] || '－').join(' ');   // 每段評價（quest.js grade）
-    G.resultSub = Q ? `1P ${sc(0)}　2P ${sc(1)}${G.S.conts ? `　接關 ${G.S.conts} 次` : ''}${won && !next ? '　下一關還在蓋' : ''}<br>走的路 ${pathLine(G.S)}<br>評價 1P ${gr(0)}　2P ${gr(1)}<br>掉命 1P ${G.S.dead[0]}　2P ${G.S.dead[1]}${cardsLine(G.S, 0, '1P ')}${cardsLine(G.S, 1, '2P ')}` : '';
+    G.resultSub = Q ? `1P ${sc(0)}　2P ${sc(1)}${G.S.conts ? `　接關 ${G.S.conts} 次` : ''}${won && !next ? '　下一關還在蓋' : ''}<br>走的路 ${pathLine(G.S)}<br>評價 1P ${gr(0)}　2P ${gr(1)}<br>掉命 1P ${G.S.dead[0]}　2P ${G.S.dead[1]}${cardsLine(G.S, 0, '1P ')}${cardsLine(G.S, 1, '2P ')}${duelWon ? sealLine(G.S.quest) : ''}` : '';
     menu.show({ title: Q ? (won ? '過關' : '結束') : '比賽結束', cls: 'result', sub: G.resultSub, items, back: () => {}, tapBack: () => toRoom(true) });
     if (G.otherVote) voteLine(`對方想${G.otherVote === 'next' ? '打下一關' : '再來'}`);
     return;
@@ -414,8 +443,11 @@ function showResult() {
     if (QUESTS[G.quest].duel) {                        // 單挑頭目（quests/bosses.js）：打多久、掉幾條命、評價
       const secs = (G.S.f / 60) | 0, g = 'SABC'[G.S.grade?.[k]?.[0]] || '－';
       if (won) bossClear(G.quest);
+      // 最終關打完：用的那隻開鋼色（機械皮膚），第一次開的寫在結算底下
+      const mch = G.S.p[k].ch, metalNew = won && G.quest === 'final' && !metalOpen(mch);
+      if (won && G.quest === 'final') bossClear('final:' + mch);
       menu.show({
-        title: won ? '擊破' : '結束', sub: `${CHARS[G.S.p[G.S.boss].ch].name}　${(secs / 60) | 0} 分 ${String(secs % 60).padStart(2, '0')} 秒　掉 ${G.S.dead[k]} 條命${G.S.conts ? `　接關 ${G.S.conts} 次` : ''}<br>評價 ${g}　分數 ${sc}`, cls: 'result',
+        title: won ? '擊破' : '結束', sub: `${QUESTS[G.quest].bossName || CHARS[G.S.p[G.S.boss].ch].name}　${(secs / 60) | 0} 分 ${String(secs % 60).padStart(2, '0')} 秒　掉 ${G.S.dead[k]} 條命${G.S.conts ? `　接關 ${G.S.conts} 次` : ''}<br>評價 ${g}　分數 ${sc}${metalNew ? `<br><b class="unlock">解鎖　${CHARS[mch].name}的鋼色</b>　選角色時${device.touch ? '點「鋼」' : `按 ${btnName('S')}`}` : ''}${won ? sealLine(G.quest) : ''}`, cls: 'result',
         items: [{ label: '再打一次', on: () => startQuest(G.chars[0], G.quest) }, { label: '換頭目', on: () => toBoss(G.chars[0]) }, { label: '換角色', on: () => toSelect('boss') }, { label: '回標題', on: toTitle }],
         back: () => {}, tapBack: toTitle,
       });
@@ -470,7 +502,7 @@ onTap(overlay, (e) => {
 // Esc、F1、F2 和關閉上層：在捕獲階段先處理，處理掉的不往下傳（不然選單會再收到一次，暫停關了又開）
 addEventListener('keydown', (e) => {
   unlockAudio();
-  if (e.repeat) return;
+  if (e.repeat || G.ending) return;                  // 結局自己收按鍵（ui/ending.js）
   const fight = G.mode === 'fight' && !G.paused;
   const stop = () => { e.stopPropagation(); e.preventDefault(); };
   if (!overlay.hidden) {
@@ -882,7 +914,7 @@ function beginOnline(m) {
   const init = dressCols(quest ? newQuest(ch, quest, { seed, ...(carry || {}) }) : newMatch(ch[0], ch[1]));
   G.rb = new Rollback({ local: G.side, init, send: (m) => G.net?.fast(m), delay, gid });
   G.S = G.rb.S;
-  G.mode = 'fight'; G.paused = false; acc = 0; G.overShown = false; view.fresh();
+  G.mode = 'fight'; G.paused = false; acc = 0; G.overShown = false; G.podSnd = false; view.fresh();
   hud.show(true); hud.setNames(G.S); hud.setMoves(G.S, G.side); hud.showMoves(movesOn);
   music.muffle(false); music.level(1); music.battle();
 }
@@ -931,7 +963,7 @@ const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) 
 let booted = null;
 try { booted = await boot(); } catch (e) { console.error(e); document.getElementById('load').hidden = true; }
 
-if (qs.has('debug')) window.__g = { G, view, hud, keys, menu, touch, step, newMatch, CHARS, music, play, toRoom, toSelect, startFight, startQuest, toBoss };
+if (qs.has('debug')) window.__g = { G, view, hud, keys, menu, touch, step, newMatch, CHARS, music, play, toRoom, toSelect, startFight, startQuest, toBoss, startEnding };
 // ?fight=manatee,marmot 直接進本機對戰（截圖、測試用）；&train 練習；&cpu=3 對電腦（幾級）；?quest=marmot 直接闖關、&stage=tunnel 從哪一關開始
 if (qs.has('quest')) startQuest(CHARS[qs.get('quest')] && !CHARS[qs.get('quest')].npc ? qs.get('quest') : 'marmot', QUESTS[qs.get('stage')] ? qs.get('stage') : ORDER[0]);
 else if (qs.has('fight')) {

@@ -16,6 +16,13 @@ export const TRAPS = {
   //   之後掉下來變成地上的炮彈（items.js 的 cannon，撿得起來丟）
   gun: { name: '甲板炮', w: 380, use: 420, zu: 420, cd: 540, fire: 16, vx: 150, fly: 52, y: 560, zr: 800,
     hit: { dmg: 130, fall: 90, kd: 1, dvx: 46, dvy: 80, stop: 12, hs: 20, bdef: 60 } },
+  // 落石（單挑鑽岩號第二階段：頂上崩了）：first 幀後第一次、之後每 every 幀，每個玩家腳邊 spread 以內挑一點，地上亮圈 warn 幀（w 寬、zr 前後），
+  //   再從 y 高掉一塊 k（items.js；算頭目丟的，只砸玩家那隊）。落地留著撿得起來丟；這個機關掉的留太多（max 塊）就收掉最舊的
+  rocks: { name: '落石', whole: 1, first: 150, every: 330, warn: 64, spread: 900, w: 640, zr: 330, y: 3600, k: 'rubble', max: 4 },
+  // 輸送帶（單挑沖壓號第二階段：生產線全開）：前後兩條 lanes [前後中心, 半寬]，第一條往 dir、第二條往反方向，中間那條地板不動。
+  //   開出來先亮 first 幀才動；之後每 every 幀換一次方向（換之前 warn 幀燈閃）。站在帶子上（地上的人、地上的東西，兩隊都算）每幀被送 v。
+  //   每 gap 幀從某一條的上游送一個 k 過來（這個機關送的最多 max 個），送到下游盡頭就掉進回收口
+  belt: { name: '輸送帶', whole: 1, lanes: [[-950, 330], [950, 330]], v: 10, first: 90, every: 600, warn: 90, gap: 360, k: 'keg', max: 2, end: 500 },
 };
 
 // 點火的動作（每隻角色都有，跟 SYS 一起放進 MOVES）
