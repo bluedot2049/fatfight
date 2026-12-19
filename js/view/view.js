@@ -1486,7 +1486,8 @@ export class View {
     }
     if (id === 'tunnel' && Math.abs(p.vx) > 20 && v.fxT % 2 === 0) this.fx.dust(p.x * U - p.face * 0.3, 0, 2, null, p.z * U);
     if (id === 'earspin' && v.fxT % 2 === 0) this.fx.trail(p.x * U, p.y * U + 0.7, '#fff3c0', 0.8, p.z * U, 0.1);
-    if (id === 'dig' && p.t > 4 && p.t < m.spawn.at + 2 && v.fxT % 3 === 0) { const x = (p.x + p.face * 380) * U; this.fx.dust(x, 0, 2, '#6a5236', p.z * U); this.fx.speck(x, 0.1, '#8a6a44', 1.6, p.z * U, 6); }
+    // 埋骨頭（有 spawn）才揚土：螺蟹的挖殼也用 dig 這個姿勢、沒有 spawn，揚沙在 crabFx
+    if (id === 'dig' && m.spawn && p.t > 4 && p.t < m.spawn.at + 2 && v.fxT % 3 === 0) { const x = (p.x + p.face * 380) * U; this.fx.dust(x, 0, 2, '#6a5236', p.z * U); this.fx.speck(x, 0.1, '#8a6a44', 1.6, p.z * U, 6); }
   }
   // 聲波：三圈光環往前走，一圈比一圈大、淡
   soundProj(S, q, m) {
