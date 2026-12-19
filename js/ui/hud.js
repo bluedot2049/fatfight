@@ -24,6 +24,7 @@ import { BY as CARD, ACT, cardList } from '../sim/card.js';
 import { CARDS } from '../sim/cards.js';
 import { FLOORS, KIND } from '../sim/route.js';
 import { charOf } from '../sim/card.js';
+import { SIGS, WEAK_CD, weakTo } from '../sim/sigs.js';
 
 // 路線圖上的房間特色（關卡表每間房的 tag）
 const roomTag = (S, n) => { const Q = QUESTS[S.quest]; return (n.k === 'f' ? Q.fights[n.t] : n.k === 'e' ? Q.elites[n.t] : null)?.tag || ''; };
@@ -64,7 +65,7 @@ export class Hud {
         <div class="announce"></div>
         <div class="ecard"><i class="streak"></i><div class="who"><em></em><b></b><small></small></div><p class="poem"></p></div>
         <div class="moves" hidden></div>
-        <div class="boss"><div class="bn"><b></b></div><div class="hp"><i class="trail"></i><i class="fill"></i><i class="mid"></i></div><div class="po"><span>霸體</span><i><b></b></i></div></div>
+        <div class="boss"><div class="bn"><b></b><i class="wk"><em></em></i></div><div class="hp"><i class="trail"></i><i class="fill"></i><i class="mid"></i></div><div class="po"><span>霸體</span><i><b></b></i></div></div>
         <div class="bossin"><i class="band"></i><div class="bi"><small class="pl"></small><b class="nm"></b><p class="say"></p></div></div>
         <div class="goarrow"><b>前進</b><i></i></div>
         <div class="tide"><i class="l"></i><b>洋流</b><i class="r"></i></div>
@@ -104,7 +105,7 @@ export class Hud {
   // 讀取時先要一次會用到的字：思源宋體是分包下載的，招式名第一次出現才抓的話會頓一下、字還會跳。回傳字載好的 promise（頭像 main.js boot 一隻隻拍）
   warm() {
     const names = Object.values(CHARS).flatMap((c) => [c.name, c.full, ...(c.say ? [c.say.in[0], c.say.win[0], c.say.lose[0]] : []), c.blurb || '', c.card?.type || '', c.card?.attr || '', ...c.specials.map((s) => s.name), ...c.supers.map((s) => s.name)]).join('');
-    const text = names + Object.values(QUESTS).map((q) => q.name + (q.bossName || '') + (q.bossSay || '') + (q.rageName || '') + (q.waveName || []).join('')).join('') + '機械連擊傷害第一二三四五回合開打勝平手破防超必殺練習木樁選角色好了等對方力距速定發動關海底沉船前進接關按繼續分數歸零頭目出局過結束電腦'
+    const text = names + Object.values(QUESTS).map((q) => q.name + (q.bossName || '') + (q.bossSay || '') + (q.rageName || '') + (q.waveName || []).join('')).join('') + Object.values(SIGS).map((g) => g.name + g.el).join('') + '弱點機械連擊傷害第一二三四五回合開打勝平手破防超必殺練習木樁選角色好了等對方力距速定發動關海底沉船前進接關按繼續分數歸零頭目出局過結束電腦'
       + CARDS.map((c) => c.name + c.ico + c.note).join('') + '選一張卡拿了疊第數值性質觸發規則專屬合體搖桿左右';
     let fonts = Promise.resolve();
     try {
@@ -408,6 +409,13 @@ export class Hud {
         const P = charOf(boss).boss?.poise, v = P ? Math.min(1, (boss.bp | 0) / P.max) : 0;
         bel.classList.toggle('r2', boss.rage === 2);
         if (v !== q.bpv) { q.bpv = v; $('.po b', bel).style.width = `${v * 100}%`; bel.classList.toggle('hot', v >= 0.75); }
+        // 弱點環（sim/sigs.js）：自己帶的印剛好是這隻怕的才出現；頭暈過之後慢慢填滿，滿了亮起來
+        const wp = this.players(S).find((p) => p && weakTo(boss, p)), wk = $('.wk', bel);
+        const wv = wp ? Math.min(1, 1 - ((boss.wkF | 0) - S.f) / WEAK_CD) : 0, wkey = wp ? `${wp.sig}:${(wv * 40) | 0}` : '';
+        if (wkey !== q.wkey) {
+          q.wkey = wkey; wk.classList.toggle('on', !!wp);
+          if (wp) { $('em', wk).textContent = SIGS[wp.sig].el; wk.style.setProperty('--v', wv.toFixed(3)); wk.classList.toggle('ready', wv >= 1); }
+        }
       }
     }
     // 敵人頭上：小血條跟著人走（頭目用下面那條）
@@ -617,6 +625,12 @@ export class Hud {
         if (S.duel && e.say !== undefined) { this.bossIntro(S, e); break; }                        // 單挑開場：左半邊大字報名字
         this.callout(1, e.name || CHARS[S.p[e.s].ch].full, e.say || (S.duel ? '第二階段' : '頭目')); break;      // 關卡表的 bossSay：頭目進場說的一句話
       case 'poise': { const b = $('.boss', this.root); b.classList.remove('brk'); void b.offsetWidth; b.classList.add('brk'); this.flash(0.18); break; }   // 爆甲：量表閃一下
+      case 'weak': {                                  // 打中弱點（sim/sigs.js）：緞帶＋弱點環閃一下
+        const a = S.p[e.a];
+        this.callout(sideOf(e.a), '弱點', a?.sig ? SIGS[a.sig].name : ''); this.flash(0.22);
+        const w = $('.boss .wk', this.root); w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop');
+        break;
+      }
       case 'mark': this.callout(sideOf(e.d), '被盯上', ''); break;                                      // 單挑兩個人打（coop.js）：頭目換盯人
       case 'pincer': this.callout(sideOf(e.a), '夾擊', '合作'); this.callout(sideOf(e.b), '夾擊', '合作'); break;
       case 'tosshit': this.callout(sideOf(e.s), '人肉砲彈', '合作'); break;

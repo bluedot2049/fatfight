@@ -54,6 +54,7 @@ const SU = [
 //   沒挨打 calm 幀後每幀退 decay。aa：對方跳過來、離 r 以內就用對空（每 cd 幀最多一次）
 const BOSS = {
   poise: { max: 240, calm: 80, decay: 3, iv: 70 },
+  weak: 'press',                     // 怕哪顆印（sim/sigs.js：帶那顆印的必殺打中直接頭暈）
   aa: { m: 'upjet', r: 1200, cd: 170 },
   ph: [
     [

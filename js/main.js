@@ -27,7 +27,8 @@ import { KIND } from './sim/route.js';
 import { cardList } from './sim/card.js';
 import { ORDER, QUESTS } from './sim/quests/index.js';
 import { BOSS_ORDER } from './sim/quests/bosses.js';
-import { bossScreen, bossClear, metalOpen } from './ui/bosssel.js';
+import { bossScreen, bossClear, bossCleared, metalOpen, sigPicked } from './ui/bosssel.js';
+import { SIGS } from './sim/sigs.js';
 import { sealScreen, sealRow, sealCode } from './ui/seal.js';
 import { Ending } from './ui/ending.js';
 import { LV_MAX } from './sim/ai.js';
@@ -373,7 +374,8 @@ function startQuest(c0, id = ORDER[0], carry = null) {
   menu.hide(); closeOverlay(); cards3d?.stop();
   view.camOffset = 0; view.marks = true;
   G.kind = 'quest'; G.chars = [c0]; G.quest = id; G.side = 0;
-  G.S = dressCols(newQuest([c0], id, { seed: (Math.random() * 0x7fffffff) | 0, ...(carry || {}) }));
+  const sigs = QUESTS[id].duel && sigPicked() ? [sigPicked()] : undefined;   // 單挑頭目：選頭目畫面挑的印（sim/sigs.js）
+  G.S = dressCols(newQuest([c0], id, { seed: (Math.random() * 0x7fffffff) | 0, sigs, ...(carry || {}) }));
   G.mode = 'fight'; G.paused = false; acc = 0; G.overShown = false; G.podSnd = false; view.fresh();
   hud.show(true); hud.setNames(G.S); hud.setMoves(G.S, 0); hud.showMoves(movesOn);
   document.body.classList.remove('at-title');
@@ -442,12 +444,13 @@ function showResult() {
     const won = G.S.winner === 0, sc = G.S.score[k].toLocaleString('en-US');
     if (QUESTS[G.quest].duel) {                        // 單挑頭目（quests/bosses.js）：打多久、掉幾條命、評價
       const secs = (G.S.f / 60) | 0, g = 'SABC'[G.S.grade?.[k]?.[0]] || '－';
+      const sigNew = won && SIGS[G.quest] && !bossCleared().includes(G.quest);   // 第一次打倒：拿到這隻的印（sim/sigs.js）
       if (won) bossClear(G.quest);
       // 最終關打完：用的那隻開鋼色（機械皮膚），第一次開的寫在結算底下
       const mch = G.S.p[k].ch, metalNew = won && G.quest === 'final' && !metalOpen(mch);
       if (won && G.quest === 'final') bossClear('final:' + mch);
       menu.show({
-        title: won ? '擊破' : '結束', sub: `${QUESTS[G.quest].bossName || CHARS[G.S.p[G.S.boss].ch].name}　${(secs / 60) | 0} 分 ${String(secs % 60).padStart(2, '0')} 秒　掉 ${G.S.dead[k]} 條命${G.S.conts ? `　接關 ${G.S.conts} 次` : ''}<br>評價 ${g}　分數 ${sc}${metalNew ? `<br><b class="unlock">解鎖　${CHARS[mch].name}的鋼色</b>　選角色時${device.touch ? '點「鋼」' : `按 ${btnName('S')}`}` : ''}${won ? sealLine(G.quest) : ''}`, cls: 'result',
+        title: won ? '擊破' : '結束', sub: `${QUESTS[G.quest].bossName || CHARS[G.S.p[G.S.boss].ch].name}　${(secs / 60) | 0} 分 ${String(secs % 60).padStart(2, '0')} 秒　掉 ${G.S.dead[k]} 條命${G.S.conts ? `　接關 ${G.S.conts} 次` : ''}<br>評價 ${g}　分數 ${sc}${metalNew ? `<br><b class="unlock">解鎖　${CHARS[mch].name}的鋼色</b>　選角色時${device.touch ? '點「鋼」' : `按 ${btnName('S')}`}` : ''}${sigNew ? `<br><b class="unlock">得到　${SIGS[G.quest].name}</b>　${SIGS[G.quest].note}　選頭目時${device.touch ? '點左下角' : `按 ${btnName('S')}`}帶上` : ''}${won ? sealLine(G.quest) : ''}`, cls: 'result',
         items: [{ label: '再打一次', on: () => startQuest(G.chars[0], G.quest) }, { label: '換頭目', on: () => toBoss(G.chars[0]) }, { label: '換角色', on: () => toSelect('boss') }, { label: '回標題', on: toTitle }],
         back: () => {}, tapBack: toTitle,
       });

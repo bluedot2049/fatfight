@@ -1227,6 +1227,8 @@ const SND = {
   clank() { const t = ctx.currentTime; noise(t, 0.05, 1800, 3, 0.35); tone(t, 0.16, 310, 290, 0.22, 'square', 0.002); tone(t, 0.1, 620, 560, 0.1, 'triangle', 0.002); },
   tell() { const t = ctx.currentTime; tone(t, 0.12, 180, 240, 0.12, 'square', 0.004); noise(t, 0.06, 1400, 2, 0.06); },
   // 單挑頭目（duel.js、coop.js）：爆甲＝黃銅大鏘一聲＋洩氣；夾擊＝兩下鏘接一聲亮的；被盯上＝瞄準的嗶嗶；丟隊友＝咻；人肉砲彈撞到＝轟
+  // 打中弱點（sim/sigs.js）：一聲脆裂＋往下掉的電弧＋短短的金屬鳴響（跟爆甲分得出來：比較尖、往下滑）
+  weak() { const t = ctx.currentTime; noise(t, 0.04, 5000, 1, 0.5, 'highpass'); tone(t, 0.45, 1800, 220, 0.16, 'sawtooth', 0.002); tone(t + 0.02, 0.35, 2400, 600, 0.08, 'square', 0.002); tone(t, 0.9, 523, 520, 0.14, 'triangle', 0.002); tone(t, 0.8, 784, 780, 0.09, 'sine', 0.002); boom(t, 0.35); },
   armorbreak() { const t = ctx.currentTime; tone(t, 0.6, 330, 320, 0.25, 'triangle', 0.002); tone(t, 0.5, 910, 905, 0.12, 'triangle', 0.002); tone(t, 0.4, 1460, 1450, 0.08, 'sine', 0.002); noise(t, 0.05, 3000, 1, 0.4, 'highpass'); noise(t + 0.03, 0.7, 4000, 0.6, 0.25, 'highpass', 6000, 0.02); boom(t, 0.5); },
   pincer() { const t = ctx.currentTime; for (let i = 0; i < 2; i++) { tone(t + i * 0.07, 0.15, 620 + i * 160, 600 + i * 160, 0.16, 'triangle', 0.002); noise(t + i * 0.07, 0.04, 2600, 1.2, 0.3); } tone(t + 0.16, 0.5, 1568, 1568, 0.1, 'triangle', 0.003); tone(t + 0.16, 0.5, 2093, 2093, 0.06, 'sine', 0.003); },
   lockon() { const t = ctx.currentTime; beep(t, 1800); beep(t + 0.08, 1800); tone(t + 0.16, 0.22, 2400, 2400, 0.1, 'square', 0.002); },
@@ -1376,6 +1378,7 @@ export function sfxEvent(e, pan = 0, S = null) {
     case 'burst': play('burst', e, pan); break;
     case 'tell': play('tell', e, pan); break;
     case 'poise': play('armorbreak', e, pan); break;
+    case 'weak': play('weak', e, pan); break;
     case 'pincer': play('pincer', e, pan); break;
     case 'mark': play('lockon', e); break;
     case 'toss': play('tossup', e, pan); break;

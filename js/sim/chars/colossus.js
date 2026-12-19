@@ -38,8 +38,9 @@ const tool = (c, id, d, btn) => ({ ...c.specials.find((s) => s.id === id), d, bt
 const sawsShort = () => { const s = tool(lumber, 'saws', 'd', 'A'); return { ...s, m: { ...s.m, hits: s.m.hits.slice(1) } }; };
 
 const POISE = { max: 200, calm: 80, decay: 3, iv: 60 };
-const hand = (id, name, color, pal, art, dropK, tools, ph) => ({
-  id, name, full: `拼裝巨像的${name}`, color, npc: 1, hand: 1, boss: { poise: POISE, pair: 1, ph: [ph] },
+// src：零件是哪隻頭目的（怕的印跟它一樣，sim/sigs.js）
+const hand = (id, name, color, pal, art, dropK, tools, ph, src) => ({
+  id, name, full: `拼裝巨像的${name}`, color, npc: 1, hand: 1, boss: { poise: POISE, pair: 1, ph: [ph], weak: src.boss.weak },
   blurb: '最終關的巨手', stat: [5, 3, 4], pal, card: { attr: '鐵', type: '巨像的手', lv: 8, art },
   voice: { f0: 70, size: 1, mora: 0.12 },
   armor: 1,
@@ -61,13 +62,13 @@ const steps = (t1, t2) => [
 
 export const gdrill = hand('gdrill', '鑽頭手', '#f2b632', ['#f2b632', '#2a2620'], 'earth', 'gbit',
   [tool(drill, 'drill', 'f', 'A'), tool(drill, 'rift', 'd', 'A')],
-  steps({ m: 'drill', r: [1800, 6000], warn: [300, 6000, 300] }, { m: 'rift', r: [1500, 7000] }));
+  steps({ m: 'drill', r: [1800, 6000], warn: [300, 6000, 300] }, { m: 'rift', r: [1500, 7000] }), drill);
 export const gsaw = hand('gsaw', '圓鋸手', '#9ad86a', ['#4e7a44', '#16240f'], 'earth', 'gsaw',
   [tool(lumber, 'blades', 'f', 'A'), sawsShort()],
-  steps({ m: 'blades', r: [2400, 7000] }, { m: 'saws', r: [500, 1600], warn: [0, 1800, 300] }));
+  steps({ m: 'blades', r: [2400, 7000] }, { m: 'saws', r: [500, 1600], warn: [0, 1800, 300] }), lumber);
 export const gpiston = hand('gpiston', '活塞手', '#ffa24a', ['#e6e1d4', '#2b3038'], 'earth', 'gplate',
   [tool(press, 'piston', 'f', 'A'), tool(press, 'magnet', 'd', 'A')],
-  steps({ m: 'piston', r: [900, 2500], warn: [150, 2600, 300] }, { m: 'magnet', r: [1400, 3400] }));
+  steps({ m: 'piston', r: [900, 2500], warn: [150, 2600, 300] }, { m: 'magnet', r: [1400, 3400] }), press);
 export const ganchor = hand('ganchor', '錨爪手', '#c8902a', ['#c8902a', '#2e2a26'], 'sea', 'ganchor',
   [tool(anchor, 'chain', 'f', 'A'), tool(anchor, 'depth', 'd', 'A')],
-  steps({ m: 'chain', r: [1200, 4000], warn: [150, 5200, 520] }, { m: 'depth', r: [1500, 9000] }));
+  steps({ m: 'chain', r: [1200, 4000], warn: [150, 5200, 520] }, { m: 'depth', r: [1500, 9000] }), anchor);

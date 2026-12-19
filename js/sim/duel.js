@@ -9,6 +9,7 @@ import { movesOf } from './card.js';
 import { placeTraps } from './trap.js';
 import { FLOORS, secLo, SEC_W } from './route.js';
 import { coopPost } from './coop.js';
+import { weakStep } from './sigs.js';
 
 // 單挑只有一站：借闖關頭目那站（場景的沉船、營火那些擺在那裡）
 export function duelSec(Q) {
@@ -27,6 +28,7 @@ export function duelStep(S, Q, hp0) {
     if (o) { S.boss = o.i; f = o; }
   }
   coopPost(S, f, hp0);                                // 兩個人打：丟隊友撞人、盯人、夾擊（coop.js）
+  weakStep(S);                                        // 帶對印的必殺打中：多痛、頭暈（sigs.js）
   for (const g of S.p) {                              // 頭目照套路出招，不看魔力；霸體量表每隻各算
     if (g.team === 0 || g.hp <= 0 || !CHARS[g.ch].boss) continue;
     g.mp = MP;

@@ -14,6 +14,7 @@ import { placeTraps } from './trap.js';
 import { openPick, openChoice, pickStep, keepCards, draw, addCard, stackable } from './card.js';
 import { FLOORS, makeRoute, secAt, openWay, wayStep } from './route.js';
 import { duelSec, duelStep } from './duel.js';
+import { wearSig } from './sigs.js';
 import { coopPre } from './coop.js';
 import { bossInit } from './bossai.js';
 
@@ -55,7 +56,7 @@ const GRADE_AT = [1030, 900, 620];   // S、A、B 的門檻
 const STY_DIV = 4, STY_CAP = 250, HURT_K = 600, SLOW_SEC = 15, PAR_BASE = 8, PAR_HP = 40, PAR_DUO = 17;
 
 // chars：玩家選的角色（1 或 2 隻），id：哪一關。seed：亂數種子（線上兩邊要一樣）；score：上一關帶過來的分數（每個玩家一格，沒寫就從頭）。
-// cards：上一關帶過來的強化卡（每個玩家一格，f.ck 的寫法）；deck false＝這次不抽卡（tools 量難度對照用）。
+// cards：上一關帶過來的強化卡（每個玩家一格，f.ck 的寫法）；deck false＝這次不抽卡（tools 量難度對照用）。sigs：單挑頭目每個玩家帶的印（頭目 id）。
 // 命每關開始都補滿（2026-11-25：原本帶過去，但接關免費補滿，剩一條命進下一關反而不如故意死）
 // 單挑頭目（關卡表寫 duel，quests/bosses.js）：只有頭目那一站、不抽卡、頭目一開始就站在場上（開場報名字）
 export function newQuest(chars, id, opt = {}) {
@@ -80,6 +81,7 @@ export function newQuest(chars, id, opt = {}) {
     const f = newFighter(ch, k, 0, sec.lo + START_X - k * 600, 1);
     f.pad = k; f.pl = k; f.main = 1; f.z = k ? 800 : -400;
     if (opt.cards?.[k]) keepCards({ ck: opt.cards[k] }, f);
+    if (Q.duel && opt.sigs?.[k]) wearSig(f, opt.sigs[k]);   // 單挑頭目：開打前帶的印（sigs.js）
     S.p.push(f); S.lives.push(LIVES); S.score.push(opt.score?.[k] | 0);
     S.dead.push(0); S.hurt.push(Array(FLOORS).fill(0));
     S.sty.push(Array(FLOORS).fill(0)); S.grade.push(Array(FLOORS).fill(-1)); S.secD.push(0); S.secC.push(0); S.streak.push(opt.streak?.[k] | 0);

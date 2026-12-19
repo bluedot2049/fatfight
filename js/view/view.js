@@ -75,6 +75,9 @@ function trunkAim(m, p) {
 const LZ = new THREE.Vector3(0, 0, 1), LDIR = new THREE.Vector3(), LTGT = new THREE.Vector3();
 const TKD = new THREE.Vector3(), PALM = new THREE.Vector3();   // 站姿：鼻子抬起來的方向、企鵝托火的位置
 
+// 弱點的顏色（照印的屬性字，sim/sigs.js）
+const WEAK_C = { 水: '#5cc8ff', 鑽: '#ffb02e', 鋸: '#9ae05a', 電: '#fff07a' };
+
 export class View {
   constructor(canvas) {
     const dbg = new URLSearchParams(location.search).has('debug');
@@ -516,6 +519,15 @@ export class View {
         this.fx.shock(x, cy, '#ffe14a', 3.6, pz, 0.35); this.fx.rays(x, cy, '#ffffff', 3.2, pz, 0.3); this.fx.groundRing(x, pz, '#ffe14a', 3.4, 0.45);
         this.fighters[e.s].flash = 1;
         this.shake = Math.max(this.shake, 0.08);
+        break;
+      }
+      // 打中弱點（sim/sigs.js）：照印的屬性上色，一圈衝擊、碎片、電的多幾道閃電；頭目閃白
+      case 'weak': {
+        const p = S.p[e.s], x = p.x * U, pz = p.z * U, cy = CHARS[p.ch].h * U * 0.6, c = WEAK_C[e.el] || '#ffffff';
+        this.fx.flare(x, cy, '#ffffff', 6, pz, 0.3); this.fx.shock(x, cy, c, 4, pz, 0.4); this.fx.rays(x, cy, c, 4, pz, 0.35);
+        this.fx.shards(x, cy, c, 18, 6, pz); this.fx.bolts(x, cy, c, 4, 1, pz); this.fx.groundRing(x, pz, c, 3.8, 0.5);
+        if (this.fighters[e.s]) this.fighters[e.s].white = 0.9;
+        this.shake = Math.max(this.shake, 0.14); this.punch = Math.max(this.punch, 0.7);
         break;
       }
       case 'wake': { const p = S.p[e.s]; this.fx.dust(p.x * U, 0, 5, null, p.z * U); this.fx.groundRing(p.x * U, p.z * U, '#b8a88e', 1.3, 0.3); break; }

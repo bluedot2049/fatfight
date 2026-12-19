@@ -55,6 +55,7 @@ const SU = [
 // 出招套路（js/sim/bossai.js，欄位說明在 anchor.js）
 const BOSS = {
   poise: { max: 240, calm: 80, decay: 3, iv: 70 },
+  weak: 'lumber',                     // 怕哪顆印（sim/sigs.js：帶那顆印的必殺打中直接頭暈）
   aa: { m: 'arcup', r: 1200, cd: 170 },
   ph: [
     [
